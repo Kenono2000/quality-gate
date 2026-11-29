@@ -170,7 +170,11 @@ def _check_js_ts(path: str, content: str) -> List[Finding]:
 def run_ruff(paths: List[str]) -> List[Finding]:
     if not paths or shutil.which("ruff") is None:
         return []
-    cmd = ["ruff", "check", "--select", "E,W,F,I,B,S", "--output-format", "json", *paths]
+    has_config = any(Path(name).exists() for name in ("pyproject.toml", "ruff.toml", ".ruff.toml"))
+    cmd = ["ruff", "check", "--output-format", "json"]
+    if not has_config:
+        cmd.extend(["--select", "E,W,F,I,B,S"])
+    cmd.extend(paths)
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
     if not proc.stdout.strip():
         return []

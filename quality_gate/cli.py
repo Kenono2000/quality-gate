@@ -32,9 +32,11 @@ def collect_files(paths: List[str]) -> Dict[str, str]:
     return collected
 
 
-def git_changed_files(staged: bool = False, commit: str | None = None) -> List[str]:
+def git_changed_files(staged: bool = False, commit: str | None = None, diff_base: str | None = None) -> List[str]:
     if staged:
         cmd = ["git", "diff", "--cached", "--name-only", "--diff-filter=ACM"]
+    elif diff_base:
+        cmd = ["git", "diff", "--name-only", "--diff-filter=ACM", f"{diff_base}...HEAD"]
     elif commit:
         cmd = ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", commit]
     else:
@@ -48,6 +50,7 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("paths", nargs="*", help="Files or directories to inspect.")
     parser.add_argument("--staged", action="store_true", help="Inspect git staged changes.")
     parser.add_argument("--commit", default=None, help="Inspect files changed in a specific git commit.")
+    parser.add_argument("--diff-base", default=None, help="Inspect files changed since base git ref.")
     parser.add_argument("--allow-prefix", action="append", default=[], help="Restrict edits to allowed path prefixes.")
     parser.add_argument("--no-ruff", action="store_true", help="Skip Ruff checks for Python files.")
     parser.add_argument("--prove", default=None, help="Write verifiable QualityProofAttestation JSON to this path.")
@@ -55,8 +58,8 @@ def main(argv: List[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     target_paths = list(args.paths)
-    if args.staged or args.commit:
-        target_paths.extend(git_changed_files(staged=args.staged, commit=args.commit))
+    if args.staged or args.commit or args.diff_base:
+        target_paths.extend(git_changed_files(staged=args.staged, commit=args.commit, diff_base=args.diff_base))
 
     if not target_paths:
         print("No target files specified or staged.")

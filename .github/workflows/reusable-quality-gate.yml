@@ -4,10 +4,15 @@ on:
   workflow_call:
     inputs:
       paths:
-        description: "Space-separated paths to inspect"
+        description: "Space-separated paths to inspect (used when diff-only is false)"
         required: false
         type: string
         default: "."
+      diff-only:
+        description: "Only inspect files changed in the PR or commit"
+        required: false
+        type: boolean
+        default: true
       python-version:
         description: "Python version for running quality-gate"
         required: false
@@ -30,6 +35,8 @@ jobs:
     steps:
       - name: Checkout target repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ inputs.diff-only && 0 || 1 }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -46,4 +53,14 @@ jobs:
           fi
 
       - name: Run Quality Gate
-        run: quality-gate ${{ inputs.paths }} --prove .pytest_cache/quality_proof.json
+        run: |
+          if [ "${{ inputs.diff-only }}" = "true" ]; then
+            if [ -n "${{ github.base_ref }}" ]; then
+              git fetch origin "${{ github.base_ref }}" --depth=1
+              quality-gate --diff-base "origin/${{ github.base_ref }}" --prove .pytest_cache/quality_proof.json
+            else
+              quality-gate --commit HEAD --prove .pytest_cache/quality_proof.json
+            fi
+          else
+            quality-gate ${{ inputs.paths }} --prove .pytest_cache/quality_proof.json
+          fi
