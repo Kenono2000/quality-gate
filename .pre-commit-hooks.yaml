@@ -1,0 +1,8 @@
+- id: quality-gate
+  name: Centralized Multi-Language Quality Gate
+  description: Runs universal, Python (Ruff/AST), JS/TS, and Dart quality checks on staged files.
+  entry: quality-gate --staged --prove .pytest_cache/quality_proof.json
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]

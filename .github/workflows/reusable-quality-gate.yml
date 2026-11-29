@@ -1,0 +1,49 @@
+name: Reusable Multi-Language Quality Gate
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: "Space-separated paths to inspect"
+        required: false
+        type: string
+        default: "."
+      python-version:
+        description: "Python version for running quality-gate"
+        required: false
+        type: string
+        default: "3.11"
+      gate-ref:
+        description: "Git ref of Kenono2000/quality-gate to install"
+        required: false
+        type: string
+        default: "main"
+      enable-ruff:
+        description: "Install Ruff for Python checks"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install centralized quality-gate
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ inputs.enable-ruff }}" = "true" ]; then
+            pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@${{ inputs.gate-ref }}"
+          else
+            pip install "quality-gate @ git+https://github.com/Kenono2000/quality-gate.git@${{ inputs.gate-ref }}"
+          fi
+
+      - name: Run Quality Gate
+        run: quality-gate ${{ inputs.paths }} --prove .pytest_cache/quality_proof.json
