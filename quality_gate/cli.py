@@ -55,6 +55,7 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--no-ruff", action="store_true", help="Skip Ruff checks for Python files.")
     parser.add_argument("--prove", default=None, help="Write verifiable QualityProofAttestation JSON to this path.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
+    parser.add_argument("--sarif", action="store_true", help="Emit SARIF 2.1.0 JSON report.")
     args = parser.parse_args(argv)
 
     target_paths = list(args.paths)
@@ -77,7 +78,9 @@ def main(argv: List[str] | None = None) -> int:
         prove_path.parent.mkdir(parents=True, exist_ok=True)
         prove_path.write_text(build_attestation(files, report).to_json(), encoding="utf-8")
 
-    if args.json:
+    if args.sarif:
+        print(json.dumps(report.to_sarif(), indent=2))
+    elif args.json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         status = "PASSED" if report.passed else "FAILED"

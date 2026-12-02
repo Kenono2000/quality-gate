@@ -55,6 +55,67 @@ class QualityReport:
             ],
         }
 
+    def to_sarif(self) -> dict:
+        rules = []
+        seen_rules: set[str] = set()
+        results = []
+        for f in self.findings:
+            if f.rule_id not in seen_rules:
+                seen_rules.add(f.rule_id)
+                rules.append(
+                    {
+                        "id": f.rule_id,
+                        "shortDescription": {"text": f.message},
+                    }
+                )
+            results.append(
+                {
+                    "ruleId": f.rule_id,
+                    "level": "error" if f.severity == Severity.BLOCKING else "warning",
+                    "message": {"text": f.message},
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {"uri": f.path},
+                                "region": {"startLine": max(1, f.line)},
+                            }
+                        }
+                    ],
+                }
+            )
+        return {
+            "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/Schemata/sarif-schema-2.1.0.json",
+            "version": "2.1.0",
+            "runs": [
+                {
+                    "tool": {
+                        "driver": {
+                            "name": "quality-gate",
+                            "version": "0.1.0",
+                            "rules": rules,
+                        }
+                    },
+                    "results": results,
+                }
+            ],
+        }
+        return {
+            "passed": self.passed,
+            "blocking_count": self.blocking_count,
+            "warning_count": self.warning_count,
+            "languages": self.languages,
+            "findings": [
+                {
+                    "rule_id": f.rule_id,
+                    "severity": f.severity.value,
+                    "path": f.path,
+                    "line": f.line,
+                    "message": f.message,
+                }
+                for f in self.findings
+            ],
+        }
+
 
 @dataclass
 class QualityProofAttestation:
@@ -74,7 +135,24 @@ SECRET_PATTERNS: List[tuple[str, re.Pattern[str], str]] = [
     ("SEC-001", re.compile(r"AKIA[0-9A-Z]{16}"), "Potential AWS Access Key ID detected."),
     ("SEC-002", re.compile(r"gh[pousr]_[A-Za-z0-9_]{36,}"), "Potential GitHub token detected."),
     ("SEC-003", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"), "Private key material detected."),
+    (
+        "SEC-004",
+        re.compile(r"(?i)(?:aws_secret_access_key|aws_secret)\s*[=:]\s*['\"]?[A-Za-z0-9/+=]{40}['\"]?"),
+        "Potential AWS Secret Access Key detected.",
+    ),
+    (
+        "SEC-005",
+        re.compile(r"(?i)(?:api_key|api_secret|secret_key|access_token|auth_token)\s*[=:]\s*['\"][A-Za-z0-9_\-]{20,128}['\"]"),
+        "Potential hardcoded API key or auth token detected.",
+    ),
+    (
+        "SEC-006",
+        re.compile(r"(?i)(?:postgres|postgresql|mysql|mongodb|redis)://[a-zA-Z0-9_]+:[^@\s]+@[a-zA-Z0-9_.-]+"),
+        "Database connection string with embedded credentials detected.",
+    ),
 ]
+
+ALLOW_INLINE_RE = re.compile(r"(?:quality-gate|gitleaks):allow")
 
 CONFLICT_RE = re.compile(r"^(?:<{7}|={7}|>{7})(?:\s|$)", re.MULTILINE)
 
@@ -104,7 +182,7 @@ class ScopeGuard:
         if not self.allowed_prefixes:
             return None
         norm = path.replace("\\", "/")
-        if any(norm.startswith(prefix) for prefix in self.allowed_prefixes):
+        if any(norm == prefix or norm.startswith(f"{prefix}/") for prefix in self.allowed_prefixes if prefix):
             return None
         return Finding(
             rule_id="SCOPE-001",
@@ -116,19 +194,25 @@ class ScopeGuard:
 
 def _check_universal(path: str, content: str) -> List[Finding]:
     findings: List[Finding] = []
-    if CONFLICT_RE.search(content):
+    conflict_match = CONFLICT_RE.search(content)
+    if conflict_match:
+        line = content[: conflict_match.start()].count("\n") + 1
         findings.append(
             Finding(
                 rule_id="GIT-001",
                 severity=Severity.BLOCKING,
                 path=path,
+                line=line,
                 message="Unresolved git merge conflict marker detected.",
             )
         )
+    lines = content.splitlines()
     for rule_id, pattern, msg in SECRET_PATTERNS:
         match = pattern.search(content)
         if match:
             line = content[: match.start()].count("\n") + 1
+            if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
+                continue
             findings.append(
                 Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
             )

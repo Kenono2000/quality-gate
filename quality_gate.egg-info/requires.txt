@@ -1,0 +1,7 @@
+
+[dev]
+pytest>=8.0
+ruff>=0.4.0
+
+[python]
+ruff>=0.4.0

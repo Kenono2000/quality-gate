@@ -1,11 +1,45 @@
 # quality-gate
-Centralized, multi-language pre-commit and CI quality gate with verifiable `QualityProofAttestation` output.
-## Supported Languages
-- **Universal**: Secret/token detection (`AKIA...`, `ghp_...`, private keys), git merge conflict markers, scope guard (`--allow-prefix`).
-- **Python**: `ast.parse()` syntax check + Ruff (`E,W,F,I,B,S`).
-- **TypeScript / JavaScript**: Unsafe `eval()` detection (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`).
-- **Dart / Flutter**: `dart analyze` integration (`.dart`).
-## Usage in Any Repository
+Centralized, multi-language pre-commit and CI quality gate with verifiable `QualityProofAttestation` and SARIF 2.1.0 output.
+**Quick Navigation:** [Architecture](#architecture) · [Rules and Languages](#rules-and-languages) · [CLI Reference](#cli-reference) · [Usage](#usage) · [Output Formats](#output-formats) · [Development](#development)
+## Architecture
+```mermaid
+%%{init: {'theme': 'dark', 'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    A["CLI / Git Diff"] --> B["ScopeGuard"] --> C["Universal Checks"]
+    C --> D["Language Analyzers"] --> E["QualityReport"]
+    E --> F["Text / JSON / SARIF"]
+    E --> G["QualityProofAttestation"]
+```
+## Rules and Languages
+| Scope | Rule ID | Severity | Description |
+| :--- | :--- | :--- | :--- |
+| Universal | `GIT-001` | `blocking` | Unresolved git merge conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) with exact line number |
+| Universal | `SEC-001` | `blocking` | AWS Access Key ID (`AKIA...`) |
+| Universal | `SEC-002` | `blocking` | GitHub personal/OAuth/app tokens (`gh[pousr]_...`) |
+| Universal | `SEC-003` | `blocking` | Private key PEM headers (`RSA`, `EC`, `OPENSSH`, generic) |
+| Universal | `SEC-004` | `blocking` | AWS Secret Access Key (`aws_secret_access_key` / `aws_secret`) |
+| Universal | `SEC-005` | `blocking` | Hardcoded API keys or auth tokens (`api_key`, `secret_key`, `access_token`, `auth_token`) |
+| Universal | `SEC-006` | `blocking` | Database connection strings with embedded credentials (`postgres`, `mysql`, `mongodb`, `redis`) |
+| Universal | `SCOPE-001` | `blocking` | File path outside `--allow-prefix` boundaries |
+| Python | `PY-SYNTAX` | `blocking` | `ast.parse()` syntax validation |
+| Python | `RUFF-*` | `blocking` | Ruff lint/security checks (`E,W,F,I,B,S` when no local config exists) |
+| JS / TS | `JS-001` | `blocking` | Unsafe `eval()` usage in `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` |
+| Dart | `DART-ANALYZE` | `blocking` | `dart analyze` static analysis for `.dart` files |
+**Inline Suppression:** Add `# quality-gate:allow` or `# gitleaks:allow` on the same line to suppress false-positive secret matches.
+## CLI Reference
+```bash
+quality-gate [paths...] [--staged] [--commit REF] [--diff-base REF] [--allow-prefix PREFIX] [--no-ruff] [--prove PATH] [--json] [--sarif]
+```
+- `paths`: Files or directories to inspect (skips `.git`, `.venv`, `venv`, `node_modules`, `__pycache__`, `.dart_tool`, `dist`, `build`).
+- `--staged`: Inspect git staged changes (`git diff --cached`).
+- `--commit REF`: Inspect files changed in a specific commit.
+- `--diff-base REF`: Inspect files changed since `REF...HEAD`.
+- `--allow-prefix PREFIX`: Restrict evaluated paths to allowed prefixes (repeatable).
+- `--no-ruff`: Skip Ruff checks for Python files.
+- `--prove PATH`: Write verifiable `QualityProofAttestation` JSON to `PATH`.
+- `--json`: Emit structured JSON report.
+- `--sarif`: Emit SARIF 2.1.0 JSON for GitHub Code Scanning.
+## Usage
 ### 1. Pre-commit (`.pre-commit-config.yaml`)
 ```yaml
 repos:
@@ -23,9 +57,25 @@ jobs:
     uses: Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main
     with:
       paths: "."
+      diff-only: true
+      python-version: "3.11"
+      enable-ruff: true
 ```
-### 3. Local CLI
+### 3. Local CLI and SARIF Upload
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@main"
 quality-gate . --prove .pytest_cache/quality_proof.json
+quality-gate . --sarif > results.sarif
 ```
+## Output Formats
+- **Human-readable (default):** `[quality-gate] PASSED | files=2 | langs=python,typescript | blocking=0 | warnings=0`
+- **Attestation (`--prove`):** SHA-256 hash of sorted file paths and contents, UTC timestamp, file count, languages, and pass/fail counts.
+- **SARIF 2.1.0 (`--sarif`):** Standard `runs[].results[]` schema with `error`/`warning` levels and `physicalLocation` line numbers.
+## Development
+```bash
+uv run --extra dev pytest -q
+uv run --extra dev ruff check --select E,W,F,I,B,S quality_gate/pipeline.py quality_gate/cli.py tests/test_quality_gate.py
+```
+- `quality_gate/pipeline.py`: `QualityControlPipeline`, `ScopeGuard`, `QualityReport`, `QualityProofAttestation`, and language/secret analyzers.
+- `quality_gate/cli.py`: CLI argument parsing, git diff collection, and report output.
+- `tests/test_quality_gate.py`: Unit tests covering secret detection, inline suppression, scope guard, AST/JS checks, SARIF, and attestation.

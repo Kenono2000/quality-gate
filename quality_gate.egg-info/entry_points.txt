@@ -1,0 +1,2 @@
+[console_scripts]
+quality-gate = quality_gate.cli:main
