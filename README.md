@@ -1,6 +1,6 @@
 # quality-gate
 Centralized, multi-language pre-commit and CI quality gate with verifiable `QualityProofAttestation` and SARIF 2.1.0 output.
-**Quick Navigation:** [Architecture](#architecture) · [Rules and Languages](#rules-and-languages) · [CLI Reference](#cli-reference) · [Usage](#usage) · [Output Formats](#output-formats) · [Development](#development)
+**Quick Navigation:** [Architecture](#architecture) · [Execution Workflow](#execution-workflow) · [Rules and Languages](#rules-and-languages) · [CLI Reference](#cli-reference) · [Usage](#usage) · [Output Formats](#output-formats) · [Development](#development)
 ## Architecture
 ```mermaid
 %%{init: {'theme': 'dark', 'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
@@ -10,6 +10,13 @@ flowchart LR
     E --> F["Text / JSON / SARIF"]
     E --> G["QualityProofAttestation"]
 ```
+## Execution Workflow
+- **Layered Defense (Independent & Complementary):** Pre-commit (`.pre-commit-config.yaml`) and GitHub Actions CI (`.github/workflows/quality-gate.yml`) are independent—either can be used alone, or both together for fast local feedback plus un-bypassable server-side enforcement.
+- **Python Call-Chain:**
+  1. `quality_gate.cli.main()` parses flags, resolves targets via `git_changed_files()` (`--staged`, `--commit`, `--diff-base`), and loads file contents via `collect_files()` (skipping `SKIP_DIRS`).
+  2. `QualityControlPipeline.evaluate_files()` runs `ScopeGuard.check()` (`SCOPE-001`), `_check_universal()` (`GIT-001`, `SEC-001`–`SEC-006` with `ALLOW_INLINE_RE` suppression), and `detect_language()`.
+  3. Per-language analyzers run `_check_python_ast()` (`PY-SYNTAX`) and `_check_js_ts()` (`JS-001`), followed by batch external tools `run_ruff()` (`RUFF-*`) and `run_dart_analyze()` (`DART-ANALYZE`).
+  4. `main()` optionally writes `build_attestation().to_json()` (`--prove`), prints `report.to_sarif()` (`--sarif`), `report.to_dict()` (`--json`), or text summary, and exits `0` on pass or `1` on blocking findings.
 ## Rules and Languages
 | Scope | Rule ID | Severity | Description |
 | :--- | :--- | :--- | :--- |
@@ -62,10 +69,17 @@ jobs:
       enable-ruff: true
 ```
 ### 3. Local CLI and SARIF Upload
+Installing the package registers the `quality-gate` console script via `[project.scripts]` (`quality-gate = "quality_gate.cli:main"`) in `pyproject.toml`:
+- **Packaging & Wrapper Generation:** `setuptools` writes `entry_points.txt` (`[console_scripts]`) into the built wheel; at install time, `pip`/`uv` generates `.venv\Scripts\quality-gate.exe` (Windows) or `.venv/bin/quality-gate` (Linux/macOS) that invokes `sys.exit(main())` with `sys.argv` and forwards the `0`/`1` exit code.
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@main"
 quality-gate . --prove .pytest_cache/quality_proof.json
 quality-gate . --sarif > results.sarif
+# Or run directly via uv in a local checkout:
+uv run quality-gate .
+uv run quality-gate --staged
+uv run quality-gate . --no-ruff
+uv run quality-gate . --json
 ```
 ## Output Formats
 - **Human-readable (default):** `[quality-gate] PASSED | files=2 | langs=python,typescript | blocking=0 | warnings=0`
