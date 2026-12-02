@@ -1,6 +1,14 @@
 # quality-gate
 Centralized, multi-language pre-commit and CI quality gate with verifiable `QualityProofAttestation` and SARIF 2.1.0 output.
-**Quick Navigation:** [Architecture](#architecture) · [Execution Workflow](#execution-workflow) · [Rules and Languages](#rules-and-languages) · [CLI Reference](#cli-reference) · [Usage](#usage) · [Output Formats](#output-formats) · [Development](#development)
+## Table of Contents
+1. [Architecture](#architecture)
+2. [Centralized Multi-Repo CI Gate](#centralized-multi-repo-ci-gate)
+3. [Execution Workflow](#execution-workflow)
+4. [Rules and Languages](#rules-and-languages)
+5. [CLI Reference](#cli-reference)
+6. [Usage](#usage)
+7. [Output Formats](#output-formats)
+8. [Development](#development)
 ## Architecture
 ```mermaid
 %%{init: {'theme': 'dark', 'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
@@ -9,6 +17,34 @@ flowchart LR
     C --> D["Language Analyzers"] --> E["QualityReport"]
     E --> F["Text / JSON / SARIF"]
     E --> G["QualityProofAttestation"]
+```
+### Centralized Multi-Repo CI Gate
+| Aspect | Specification |
+| :--- | :--- |
+| **Architecture** | Standalone pip-installable package, `.pre-commit-hooks.yaml` (`id: quality-gate`), and reusable workflow (`Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main`) consumed by `enterprise-rag-pgvector-rbac`, `poc`, and `abyssium-studio`. |
+| **Multi-Language** | Universal secret/token & merge-conflict detection (`SEC-001..003`, `GIT-001`), Python `ast.parse()` + Ruff (repo `pyproject.toml`/`ruff.toml` or `E,W,F,I,B,S`), JS/TS `eval()` guard, and Dart `dart analyze`. |
+| **Diff-Only CI Mode** | `diff-only: true` with `actions/checkout@v5` + `actions/setup-python@v6` (Node 24); runs `--diff-base origin/<base>` on PRs or `--commit HEAD` on pushes so legacy debt does not block new changes. |
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    subgraph Repos ["1. Consumer Repositories"]
+        direction TB
+        R1["enterprise-rag-pgvector-rbac<br/>(Python)"]
+        R2["poc<br/>(Python / Flutter)"]
+        R3["abyssium-studio<br/>(React / TS)"]
+    end
+    R1 --> B{"diff-only<br/>mode?"}
+    R2 --> B
+    R3 --> B
+    B -->|"PR"| C["quality-gate<br/>--diff-base origin/base"]
+    B -->|"Push"| D["quality-gate<br/>--commit HEAD"]
+    B -->|"Pre-Commit"| E["quality-gate<br/>--staged"]
+    C --> F["Universal + Lang Checks<br/>(Python / JS-TS / Dart)"]
+    D --> F
+    E --> F
+    F --> G{"blocking == 0?"}
+    G -->|"Yes"| H["Exit 0 +<br/>quality_proof.json"]
+    G -->|"No"| I["Exit 1<br/>(Gate Blocked)"]
 ```
 ## Execution Workflow
 - **Layered Defense (Independent & Complementary):** Pre-commit (`.pre-commit-config.yaml`) and GitHub Actions CI (`.github/workflows/quality-gate.yml`) are independent—either can be used alone, or both together for fast local feedback plus un-bypassable server-side enforcement.
