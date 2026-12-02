@@ -1,15 +1,15 @@
 # quality-gate
 Centralized, multi-language pre-commit and CI quality gate with verifiable `QualityProofAttestation` and SARIF 2.1.0 output.
 ## Table of Contents
-1. [Architecture](#architecture)
-2. [Centralized Multi-Repo CI Gate](#centralized-multi-repo-ci-gate)
-3. [Execution Workflow](#execution-workflow)
-4. [Rules and Languages](#rules-and-languages)
-5. [CLI Reference](#cli-reference)
-6. [Usage](#usage)
-7. [Output Formats](#output-formats)
-8. [Development](#development)
-## Architecture
+1. [Architecture](#1-architecture)
+2. [Centralized Multi-Repo CI Gate](#2-centralized-multi-repo-ci-gate)
+3. [Execution Workflow](#3-execution-workflow)
+4. [Rules and Languages](#4-rules-and-languages)
+5. [CLI Reference](#5-cli-reference)
+6. [Usage](#6-usage)
+7. [Output Formats](#7-output-formats)
+8. [Development](#8-development)
+## 1. Architecture
 ```mermaid
 %%{init: {'theme': 'dark', 'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
     E --> F["Text / JSON / SARIF"]
     E --> G["QualityProofAttestation"]
 ```
-### Centralized Multi-Repo CI Gate
+### 2. Centralized Multi-Repo CI Gate
 | Aspect | Specification |
 | :--- | :--- |
 | **Architecture** | Standalone pip-installable package, `.pre-commit-hooks.yaml` (`id: quality-gate`), and reusable workflow (`Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main`) consumed by `enterprise-rag-pgvector-rbac`, `poc`, and `abyssium-studio`. |
@@ -46,14 +46,14 @@ flowchart LR
     G -->|"Yes"| H["Exit 0 +<br/>quality_proof.json"]
     G -->|"No"| I["Exit 1<br/>(Gate Blocked)"]
 ```
-## Execution Workflow
+## 3. Execution Workflow
 - **Layered Defense (Independent & Complementary):** Pre-commit (`.pre-commit-config.yaml`) and GitHub Actions CI (`.github/workflows/quality-gate.yml`) are independent—either can be used alone, or both together for fast local feedback plus un-bypassable server-side enforcement.
 - **Python Call-Chain:**
   1. `quality_gate.cli.main()` parses flags, resolves targets via `git_changed_files()` (`--staged`, `--commit`, `--diff-base`), and loads file contents via `collect_files()` (skipping `SKIP_DIRS`).
   2. `QualityControlPipeline.evaluate_files()` runs `ScopeGuard.check()` (`SCOPE-001`), `_check_universal()` (`GIT-001`, `SEC-001`–`SEC-006` with `ALLOW_INLINE_RE` suppression), and `detect_language()`.
   3. Per-language analyzers run `_check_python_ast()` (`PY-SYNTAX`) and `_check_js_ts()` (`JS-001`), followed by batch external tools `run_ruff()` (`RUFF-*`) and `run_dart_analyze()` (`DART-ANALYZE`).
   4. `main()` optionally writes `build_attestation().to_json()` (`--prove`), prints `report.to_sarif()` (`--sarif`), `report.to_dict()` (`--json`), or text summary, and exits `0` on pass or `1` on blocking findings.
-## Rules and Languages
+## 4. Rules and Languages
 | Scope | Rule ID | Severity | Description |
 | :--- | :--- | :--- | :--- |
 | Universal | `GIT-001` | `blocking` | Unresolved git merge conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`) with exact line number |
@@ -69,7 +69,7 @@ flowchart LR
 | JS / TS | `JS-001` | `blocking` | Unsafe `eval()` usage in `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` |
 | Dart | `DART-ANALYZE` | `blocking` | `dart analyze` static analysis for `.dart` files |
 **Inline Suppression:** Add `# quality-gate:allow` or `# gitleaks:allow` on the same line to suppress false-positive secret matches.
-## CLI Reference
+## 5. CLI Reference
 ```bash
 quality-gate [paths...] [--staged] [--commit REF] [--diff-base REF] [--allow-prefix PREFIX] [--no-ruff] [--prove PATH] [--json] [--sarif]
 ```
@@ -82,7 +82,7 @@ quality-gate [paths...] [--staged] [--commit REF] [--diff-base REF] [--allow-pre
 - `--prove PATH`: Write verifiable `QualityProofAttestation` JSON to `PATH`.
 - `--json`: Emit structured JSON report.
 - `--sarif`: Emit SARIF 2.1.0 JSON for GitHub Code Scanning.
-## Usage
+## 6. Usage
 ### 1. Pre-commit (`.pre-commit-config.yaml`)
 ```yaml
 repos:
@@ -117,11 +117,11 @@ uv run quality-gate --staged
 uv run quality-gate . --no-ruff
 uv run quality-gate . --json
 ```
-## Output Formats
+## 7. Output Formats
 - **Human-readable (default):** `[quality-gate] PASSED | files=2 | langs=python,typescript | blocking=0 | warnings=0`
 - **Attestation (`--prove`):** SHA-256 hash of sorted file paths and contents, UTC timestamp, file count, languages, and pass/fail counts.
 - **SARIF 2.1.0 (`--sarif`):** Standard `runs[].results[]` schema with `error`/`warning` levels and `physicalLocation` line numbers.
-## Development
+## 8. Development
 ```bash
 uv run --extra dev pytest -q
 uv run --extra dev ruff check --select E,W,F,I,B,S quality_gate/pipeline.py quality_gate/cli.py tests/test_quality_gate.py
