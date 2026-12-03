@@ -9,6 +9,7 @@ Centralized, multi-language pre-commit and CI quality gate with verifiable `Qual
 6. [Usage](#6-usage)
 7. [Output Formats](#7-output-formats)
 8. [Development](#8-development)
+9. [AI Agent Guardrail Improvements](#9-ai-agent-guardrail-improvements)
 ## 1. Architecture
 ```mermaid
 %%{init: {'theme': 'dark', 'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
@@ -129,3 +130,11 @@ uv run --extra dev ruff check --select E,W,F,I,B,S quality_gate/pipeline.py qual
 - `quality_gate/pipeline.py`: `QualityControlPipeline`, `ScopeGuard`, `QualityReport`, `QualityProofAttestation`, and language/secret analyzers.
 - `quality_gate/cli.py`: CLI argument parsing, git diff collection, and report output.
 - `tests/test_quality_gate.py`: Unit tests covering secret detection, inline suppression, scope guard, AST/JS checks, SARIF, and attestation.
+## 9. AI Agent Guardrail Improvements
+Planned enhancements to align `quality-gate` with 2026 AI agent security patterns (Policy-as-Code, runtime pre-execution checks, HITL escalation, and immutable audit trails):
+| Pillar | Proposed Improvement | Target Mechanism / Flag | Risk Addressed |
+| :--- | :--- | :--- | :--- |
+| **Policy-as-Code (PaC)** | Evaluate declarative **OPA/Rego** or **AWS Cedar** policies instead of hardcoded scope rules alone. | Optional `--policy <path>` / `.quality-gate.yaml` returning `allow`, `deny`, or `escalate` verdicts on diffs. | Soft prompt-rule bypasses and per-repo policy drift across consumer repos. |
+| **Runtime Agent Gate** | Expose an in-band pre-execution Policy Decision Point (PDP) before agent patches hit disk or git. | `--stdin` / Python library hook + AST/regex rules for unsafe deserialization (`pickle`/`torch.load`), CLI flag injection, ReDoS patterns, and invisible Unicode tags (`U+E0000..U+E007F`). | OWASP ASI01/ASI02/ASI05 runtime tool misuse and unsafe generated code. |
+| **HITL &amp; Suppression Control** | Add an `escalate` verdict tier and prevent silent inline suppression by autonomous agents. | `--strict-allow` (flags new `# quality-gate:allow` / `# gitleaks:allow` suppressions in diffs unless accompanied by reason/approver) + `files_hash` approval pinning. | OWASP ASI09/ASI10 trust exploitation and agent self-suppression of `SEC-*` findings. |
+| **Immutable Audit Logging** | Bind `QualityProofAttestation` (`--prove`) and SARIF 2.1.0 outputs to non-human identity and policy state. | Record caller/agent ID, delegation chain, policy-bundle hash, and optional signature in `QualityProofAttestation` for continuous GRC telemetry. | EU AI Act (Art. 12/14/50), NIST AI RMF / AASI, and ISO/IEC 42001/42006 evidentiary gaps. |
