@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -197,25 +198,26 @@ def _check_universal(path: str, content: str) -> List[Finding]:
     conflict_match = CONFLICT_RE.search(content)
     if conflict_match:
         line = content[: conflict_match.start()].count("\n") + 1
-        findings.append(
-            Finding(
-                rule_id="GIT-001",
-                severity=Severity.BLOCKING,
-                path=path,
-                line=line,
-                message="Unresolved git merge conflict marker detected.",
-            )
+        finding = Finding(
+            rule_id="GIT-001",
+            severity=Severity.BLOCKING,
+            path=path,
+            line=line,
+            message="Unresolved git merge conflict marker detected.",
         )
+        findings.append(finding)
+        print(f"[quality-gate] rule=GIT-001 event=finding severity=blocking path={path} line={line} -> Unresolved git merge conflict marker detected.", file=sys.stderr)
     lines = content.splitlines()
     for rule_id, pattern, msg in SECRET_PATTERNS:
         match = pattern.search(content)
         if match:
             line = content[: match.start()].count("\n") + 1
             if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
+                print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line} -> {msg}", file=sys.stderr)
                 continue
-            findings.append(
-                Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
-            )
+            finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
+            findings.append(finding)
+            print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}", file=sys.stderr)
     return findings
 
 
@@ -223,15 +225,16 @@ def _check_python_ast(path: str, content: str) -> List[Finding]:
     try:
         ast.parse(content, filename=path)
     except SyntaxError as exc:
-        return [
-            Finding(
-                rule_id="PY-SYNTAX",
-                severity=Severity.BLOCKING,
-                path=path,
-                line=exc.lineno or 1,
-                message=f"Python syntax error: {exc.msg}",
-            )
-        ]
+        finding = Finding(
+            rule_id="PY-SYNTAX",
+            severity=Severity.BLOCKING,
+            path=path,
+            line=exc.lineno or 1,
+            message=f"Python syntax error: {exc.msg}",
+        )
+        print(f"[quality-gate] rule=PY-SYNTAX event=finding severity=blocking path={path} line={exc.lineno or 1} -> Python syntax error: {exc.msg}", file=sys.stderr)
+        return [finding]
+    print(f"[quality-gate] rule=PY-SYNTAX event=pass path={path} -> No Python syntax errors.", file=sys.stderr)
     return []
 
 
@@ -239,63 +242,73 @@ def _check_js_ts(path: str, content: str) -> List[Finding]:
     findings: List[Finding] = []
     for idx, line in enumerate(content.splitlines(), start=1):
         if "eval(" in line and not line.strip().startswith("//"):
-            findings.append(
-                Finding(
-                    rule_id="JS-001",
-                    severity=Severity.BLOCKING,
-                    path=path,
-                    line=idx,
-                    message="Avoid eval() in JavaScript/TypeScript.",
-                )
+            finding = Finding(
+                rule_id="JS-001",
+                severity=Severity.BLOCKING,
+                path=path,
+                line=idx,
+                message="Avoid eval() in JavaScript/TypeScript.",
             )
+            findings.append(finding)
+            print(f"[quality-gate] rule=JS-001 event=finding severity=blocking path={path} line={idx} -> Avoid eval() in JavaScript/TypeScript.", file=sys.stderr)
+    if not findings:
+        print(f"[quality-gate] rule=JS-001 event=pass path={path} -> No eval() usage detected.", file=sys.stderr)
     return findings
 
 
 def run_ruff(paths: List[str]) -> List[Finding]:
     if not paths or shutil.which("ruff") is None:
+        print("[quality-gate] tool=ruff event=skipped -> ruff not available or no Python files.", file=sys.stderr)
         return []
     has_config = any(Path(name).exists() for name in ("pyproject.toml", "ruff.toml", ".ruff.toml"))
     cmd = ["ruff", "check", "--output-format", "json"]
     if not has_config:
         cmd.extend(["--select", "E,W,F,I,B,S"])
     cmd.extend(paths)
+    print(f"[quality-gate] tool=ruff event=run cmd={' '.join(cmd)}", file=sys.stderr)
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
     if not proc.stdout.strip():
+        print("[quality-gate] tool=ruff event=pass -> no violations.", file=sys.stderr)
         return []
     try:
         items = json.loads(proc.stdout)
     except json.JSONDecodeError:
+        print("[quality-gate] tool=ruff event=error -> failed to parse ruff JSON output.", file=sys.stderr)
         return []
     findings: List[Finding] = []
     for item in items:
         code = item.get("code", "RUFF")
         loc = item.get("location", {})
-        findings.append(
-            Finding(
-                rule_id=f"RUFF-{code}",
-                severity=Severity.BLOCKING,
-                path=item.get("filename", "<unknown>"),
-                line=loc.get("row", 1),
-                message=item.get("message", "Ruff violation"),
-            )
+        finding = Finding(
+            rule_id=f"RUFF-{code}",
+            severity=Severity.BLOCKING,
+            path=item.get("filename", "<unknown>"),
+            line=loc.get("row", 1),
+            message=item.get("message", "Ruff violation"),
         )
+        findings.append(finding)
+        print(f"[quality-gate] rule=RUFF-{code} event=finding severity=blocking path={item.get('filename', '<unknown>')} line={loc.get('row', 1)} -> {item.get('message', 'Ruff violation')}", file=sys.stderr)
     return findings
 
 
 def run_dart_analyze(paths: List[str]) -> List[Finding]:
     if not paths or shutil.which("dart") is None:
+        print("[quality-gate] tool=dart event=skipped -> dart not available or no Dart files.", file=sys.stderr)
         return []
+    print(f"[quality-gate] tool=dart event=run cmd=dart analyze {' '.join(paths)}", file=sys.stderr)
     proc = subprocess.run(["dart", "analyze", *paths], capture_output=True, text=True, check=False)  # noqa: S603
     if proc.returncode == 0:
+        print("[quality-gate] tool=dart event=pass -> no issues.", file=sys.stderr)
         return []
-    return [
-        Finding(
-            rule_id="DART-ANALYZE",
-            severity=Severity.BLOCKING,
-            path=paths[0],
-            message=proc.stdout.strip() or proc.stderr.strip() or "dart analyze failed.",
-        )
-    ]
+    output = proc.stdout.strip() or proc.stderr.strip() or "dart analyze failed."
+    finding = Finding(
+        rule_id="DART-ANALYZE",
+        severity=Severity.BLOCKING,
+        path=paths[0],
+        message=output,
+    )
+    print(f"[quality-gate] rule=DART-ANALYZE event=finding severity=blocking path={paths[0]} -> {output}", file=sys.stderr)
+    return [finding]
 
 
 class QualityControlPipeline:
@@ -306,19 +319,25 @@ class QualityControlPipeline:
         self.use_ruff = use_ruff
 
     def evaluate_files(self, files: Dict[str, str]) -> QualityReport:
+        print(f"[quality-gate] event=evaluate_start file_count={len(files)}", file=sys.stderr)
         findings: List[Finding] = []
         langs_seen: set[str] = set()
         py_paths: List[str] = []
         dart_paths: List[str] = []
 
         for path, content in files.items():
+            print(f"[quality-gate] event=file_start path={path} lang={detect_language(path)}", file=sys.stderr)
             scope_finding = self.scope_guard.check(path)
             if scope_finding:
                 findings.append(scope_finding)
+                print(f"[quality-gate] rule=SCOPE-001 event=finding severity=blocking path={path} -> Path '{path}' is outside allowed prefixes: {self.scope_guard.allowed_prefixes}", file=sys.stderr)
+            else:
+                print(f"[quality-gate] rule=SCOPE-001 event=pass path={path}", file=sys.stderr)
 
             findings.extend(_check_universal(path, content))
             lang = detect_language(path)
             langs_seen.add(lang)
+            print(f"[quality-gate] event=language path={path} lang={lang}", file=sys.stderr)
 
             if lang == "python":
                 py_paths.append(path)
@@ -330,13 +349,19 @@ class QualityControlPipeline:
 
         if self.use_ruff and py_paths:
             findings.extend(run_ruff(py_paths))
+        elif self.use_ruff and not py_paths:
+            print("[quality-gate] tool=ruff event=skipped -> no Python files.", file=sys.stderr)
         if dart_paths:
             findings.extend(run_dart_analyze(dart_paths))
+        elif not dart_paths:
+            print("[quality-gate] tool=dart event=skipped -> no Dart files.", file=sys.stderr)
 
         blocking = sum(1 for f in findings if f.severity == Severity.BLOCKING)
         warning = sum(1 for f in findings if f.severity == Severity.WARNING)
+        passed = blocking == 0
+        print(f"[quality-gate] event=evaluate_end blocking={blocking} warning={warning} passed={passed} languages={','.join(sorted(langs_seen))}", file=sys.stderr)
         return QualityReport(
-            passed=blocking == 0,
+            passed=passed,
             findings=findings,
             blocking_count=blocking,
             warning_count=warning,
