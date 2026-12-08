@@ -39,6 +39,10 @@ class AuditLogger:
         self.max_memory_events = max_memory_events
         self._events: List[AuditEvent] = []
         self._last_hash: str = "GENESIS"
+        if self.log_path is not None and self.log_path.exists():
+            lines = [ln for ln in self.log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            if lines:
+                self._last_hash = json.loads(lines[-1]).get("event_hash", "GENESIS")
         self._lock = threading.Lock()
 
     @staticmethod

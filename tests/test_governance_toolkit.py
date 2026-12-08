@@ -61,3 +61,15 @@ def test_static_policy_scanner_catches_dangerous_ast_and_secrets() -> None:
 
     clean_code = "def add(a: int, b: int) -> int:\n    return a + b\n"
     assert scanner.scan_python(clean_code, "clean.py").passed is True
+
+    unsafe_deser = "import pickle\npickle.loads(b'data')\n"
+    assert scanner.scan_python(unsafe_deser, "deser.py").passed is False
+
+
+def test_audit_logger_resumes_hash_chain_across_restarts(tmp_path: Path) -> None:
+    log_file = tmp_path / "audit_resume.jsonl"
+    first = AuditLogger(log_path=log_file)
+    ev1 = first.record("rbac.check", "alice", "doc:1", "read", "allow")
+    second = AuditLogger(log_path=log_file)
+    ev2 = second.record("rbac.check", "bob", "doc:2", "read", "allow")
+    assert ev2.prev_hash == ev1.event_hash

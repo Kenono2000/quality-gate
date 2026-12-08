@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import re
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -26,6 +27,7 @@ class SlidingWindowRateLimiter:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self._windows: Dict[str, Deque[float]] = {}
+        self._lock = threading.Lock()
 
     def allow_request(
         self,
@@ -35,25 +37,27 @@ class SlidingWindowRateLimiter:
         """Return `(allowed, remaining_requests, retry_after_seconds)`."""
         ts = now if now is not None else time.monotonic()
         key = (caller_id or "anonymous").strip() or "anonymous"
-        bucket = self._windows.setdefault(key, deque())
-        cutoff = ts - self.window_seconds
+        with self._lock:
+            bucket = self._windows.setdefault(key, deque())
+            cutoff = ts - self.window_seconds
 
-        while bucket and bucket[0] <= cutoff:
-            bucket.popleft()
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
 
-        if len(bucket) >= self.max_requests:
-            retry_after = max(0.0, round(self.window_seconds - (ts - bucket[0]), 2))
-            return False, 0, retry_after
+            if len(bucket) >= self.max_requests:
+                retry_after = max(0.0, round(self.window_seconds - (ts - bucket[0]), 2))
+                return False, 0, retry_after
 
-        bucket.append(ts)
-        remaining = max(0, self.max_requests - len(bucket))
-        return True, remaining, 0.0
+            bucket.append(ts)
+            remaining = max(0, self.max_requests - len(bucket))
+            return True, remaining, 0.0
 
     def reset(self, caller_id: Optional[str] = None) -> None:
-        if caller_id is None:
-            self._windows.clear()
-        else:
-            self._windows.pop(caller_id, None)
+        with self._lock:
+            if caller_id is None:
+                self._windows.clear()
+            else:
+                self._windows.pop(caller_id, None)
 
 
 class TokenCircuitBreaker:
@@ -70,6 +74,7 @@ class TokenCircuitBreaker:
         self.enforce_limit = enforce_limit
         self._consumed: Dict[str, int] = {}
         self._blocked: Dict[str, bool] = {}
+        self._lock = threading.Lock()
 
     @staticmethod
     def estimate_tokens(text: str) -> int:
@@ -79,45 +84,47 @@ class TokenCircuitBreaker:
 
     def set_blocked(self, caller_key: str, blocked: bool = True) -> None:
         key = (caller_key or "anonymous").strip() or "anonymous"
-        self._blocked[key] = blocked
+        with self._lock:
+            self._blocked[key] = blocked
 
     def consume(self, caller_key: str, tokens: int) -> GuardrailResult:
         """Record token usage and enforce per-request and cumulative budgets."""
         key = (caller_key or "anonymous").strip() or "anonymous"
-        if self._blocked.get(key, False):
+        with self._lock:
+            if self._blocked.get(key, False):
+                return GuardrailResult(
+                    passed=False,
+                    violations=[f"Caller '{key}' is blocked by emergency kill-switch."],
+                    audit_summary="Blocked by kill-switch.",
+                )
+
+            violations: List[str] = []
+            if tokens > self.max_tokens_per_request:
+                violations.append(
+                    f"Request tokens ({tokens}) exceed per-request limit "
+                    f"({self.max_tokens_per_request})."
+                )
+
+            projected = self._consumed.get(key, 0) + max(0, tokens)
+            if projected > self.max_tokens_per_caller:
+                violations.append(
+                    f"Cumulative tokens ({projected}) exceed caller limit "
+                    f"({self.max_tokens_per_caller})."
+                )
+
+            if violations and self.enforce_limit:
+                return GuardrailResult(
+                    passed=False,
+                    violations=violations,
+                    audit_summary="Token circuit breaker tripped.",
+                )
+
+            self._consumed[key] = projected
             return GuardrailResult(
-                passed=False,
-                violations=[f"Caller '{key}' is blocked by emergency kill-switch."],
-                audit_summary="Blocked by kill-switch.",
-            )
-
-        violations: List[str] = []
-        if tokens > self.max_tokens_per_request:
-            violations.append(
-                f"Request tokens ({tokens}) exceed per-request limit "
-                f"({self.max_tokens_per_request})."
-            )
-
-        projected = self._consumed.get(key, 0) + max(0, tokens)
-        if projected > self.max_tokens_per_caller:
-            violations.append(
-                f"Cumulative tokens ({projected}) exceed caller limit "
-                f"({self.max_tokens_per_caller})."
-            )
-
-        if violations and self.enforce_limit:
-            return GuardrailResult(
-                passed=False,
+                passed=True,
                 violations=violations,
-                audit_summary="Token circuit breaker tripped.",
+                audit_summary=f"Consumed {tokens} tokens (total={projected}).",
             )
-
-        self._consumed[key] = projected
-        return GuardrailResult(
-            passed=True,
-            violations=violations,
-            audit_summary=f"Consumed {tokens} tokens (total={projected}).",
-        )
 
 
 class StaticPolicyScanner:
@@ -164,6 +171,32 @@ class StaticPolicyScanner:
                     violations.append(
                         f"{filename}:{node.lineno}: "
                         "Forbidden attribute call '.system()'."
+                    )
+                elif (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in ("pickle", "dill")
+                    and node.func.attr in ("load", "loads")
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Unsafe deserialization '{node.func.value.id}.{node.func.attr}()'."
+                    )
+                elif (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "torch"
+                    and node.func.attr == "load"
+                    and not any(
+                        kw.arg == "weights_only"
+                        and isinstance(kw.value, ast.Constant)
+                        and kw.value.value is True
+                        for kw in node.keywords
+                    )
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Unsafe 'torch.load()' without weights_only=True."
                     )
                 for kw in node.keywords:
                     if (

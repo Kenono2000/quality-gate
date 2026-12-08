@@ -100,22 +100,6 @@ class QualityReport:
                 }
             ],
         }
-        return {
-            "passed": self.passed,
-            "blocking_count": self.blocking_count,
-            "warning_count": self.warning_count,
-            "languages": self.languages,
-            "findings": [
-                {
-                    "rule_id": f.rule_id,
-                    "severity": f.severity.value,
-                    "path": f.path,
-                    "line": f.line,
-                    "message": f.message,
-                }
-                for f in self.findings
-            ],
-        }
 
 
 @dataclass
