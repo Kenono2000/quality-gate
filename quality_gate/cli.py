@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,21 @@ def collect_files(paths: List[str]) -> Dict[str, str]:
     return collected
 
 
+def _git_cwd(path: str | None = None) -> str:
+    """Return a working directory inside the git repo for running git commands.
+
+    When ``path`` is given, uses its parent directory so git auto-discovers the
+    repository root containing that file. Falls back to the current working
+    directory otherwise.
+    """
+    if path:
+        base = Path(path).resolve()
+        if base.is_dir():
+            return str(base)
+        return str(base.parent)
+    return os.getcwd()
+
+
 def git_changed_files(staged: bool = False, commit: str | None = None, diff_base: str | None = None) -> List[str]:
     if staged:
         cmd = ["git", "diff", "--cached", "--name-only", "--diff-filter=ACM"]
@@ -41,8 +57,51 @@ def git_changed_files(staged: bool = False, commit: str | None = None, diff_base
         cmd = ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", commit]
     else:
         return []
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, cwd=_git_cwd())  # noqa: S603
     return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+
+
+def git_diff_hunks(path: str, staged: bool = False, commit: str | None = None, diff_base: str | None = None) -> List[tuple[int, int]]:
+    """Return [(start_line, end_line)] changed hunk ranges for a file (1-based, inclusive).
+
+    Uses ``git diff -U0`` so only the touched lines (with zero context) are
+    reported, keeping inspection of large files proportional to the change.
+    """
+    if staged:
+        cmd = ["git", "diff", "--cached", "-U0", "--", path]
+    elif diff_base:
+        cmd = ["git", "diff", "-U0", f"{diff_base}...HEAD", "--", path]
+    elif commit:
+        cmd = ["git", "diff-tree", "-r", "-t", "-U0", "--no-commit-id", commit, "--", path]
+    else:
+        return []
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False, cwd=_git_cwd(path))  # noqa: S603
+    hunks: List[tuple[int, int]] = []
+    for line in proc.stdout.splitlines():
+        # Unified diff hunk header: @@ -old_start,old_count +new_start,new_count @@
+        if not line.startswith("@@"):
+            continue
+        try:
+            header = line.split("@@", 2)[1]
+            new_part = header.split("+", 1)[1].strip().split()[0]
+        except (IndexError, ValueError):
+            continue
+        # new_part is like "5,3" or just "5"
+        if "," in new_part:
+            start_str, count_str = new_part.split(",", 1)
+        else:
+            start_str, count_str = new_part, "1"
+        try:
+            start = int(start_str)
+            count = int(count_str)
+        except ValueError:
+            continue
+        if start <= 0:
+            start = 1
+        if count <= 0:
+            count = 1
+        hunks.append((start, start + count - 1))
+    return hunks
 
 
 def main(argv: List[str] | None = None) -> int:
@@ -66,12 +125,21 @@ def main(argv: List[str] | None = None) -> int:
         print("No target files specified or staged.")
         return 0
 
+    # Map each target file to its changed hunk ranges when operating on a git scope.
+    # When no git scope is given, every file is inspected in full (empty hunk list).
+    file_hunks: Dict[str, List[tuple[int, int]]] = {}
+    if args.staged or args.commit or args.diff_base:
+        for path in target_paths:
+            file_hunks[path] = git_diff_hunks(
+                path, staged=args.staged, commit=args.commit, diff_base=args.diff_base
+            )
+
     files = collect_files(target_paths)
     pipeline = QualityControlPipeline(
         scope_guard=ScopeGuard(allowed_prefixes=args.allow_prefix or None),
         use_ruff=not args.no_ruff,
     )
-    report = pipeline.evaluate_files(files)
+    report = pipeline.evaluate_files(files, file_hunks=file_hunks)
 
     if args.prove:
         prove_path = Path(args.prove)

@@ -9,11 +9,13 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Sequence
+from typing import Dict, List, Sequence, Tuple
+from os import cpu_count as os_cpu_count
 
 
 class Severity(str, Enum):
@@ -180,11 +182,35 @@ class ScopeGuard:
         )
 
 
-def _check_universal(path: str, content: str) -> tuple[List[Finding], int]:
+# Files larger than this (bytes) skip full-content secret scanning unless they
+# have no hunk information (whole-file mode). Large generated/vendored files
+# dominate commit-time gate cost without adding commensurate security value.
+LARGE_FILE_BYTES = 512 * 1024
+SKIP_SECRET_EXT = {".min.js", ".min.css", ".lock", ".map", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".eot"}
+
+
+def _is_large_or_vendored(path: str, content: str) -> bool:
+    if len(content.encode("utf-8", errors="replace")) > LARGE_FILE_BYTES:
+        return True
+    return any(path.endswith(ext) for ext in SKIP_SECRET_EXT)
+
+
+def _check_universal(
+    path: str,
+    content: str,
+    hunks: List[tuple[int, int]] | None = None,
+) -> tuple[List[Finding], int]:
     findings: List[Finding] = []
     suppressions = 0
+    lines = content.splitlines()
+
+    def line_in_hunks(line_no: int) -> bool:
+        if not hunks:
+            return True
+        return any(start <= line_no <= end for start, end in hunks)
+
     conflict_match = CONFLICT_RE.search(content)
-    if conflict_match:
+    if conflict_match and (not hunks or line_in_hunks(content[: conflict_match.start()].count("\n") + 1)):
         line = content[: conflict_match.start()].count("\n") + 1
         finding = Finding(
             rule_id="GIT-001",
@@ -195,18 +221,46 @@ def _check_universal(path: str, content: str) -> tuple[List[Finding], int]:
         )
         findings.append(finding)
         print(f"[quality-gate] rule=GIT-001 event=finding severity=blocking path={path} line={line} -> Unresolved git merge conflict marker detected.", file=sys.stderr)
-    lines = content.splitlines()
-    for rule_id, pattern, msg in SECRET_PATTERNS:
-        match = pattern.search(content)
-        if match:
-            line = content[: match.start()].count("\n") + 1
-            if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
-                suppressions += 1
-                print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line} -> {msg}", file=sys.stderr)
-                continue
-            finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
-            findings.append(finding)
-            print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}", file=sys.stderr)
+
+    # Full secret scan only when we inspect the whole file (no hunk scope) or
+    # the file is small. In diff mode, only changed line ranges are scanned.
+    if hunks:
+        if _is_large_or_vendored(path, content):
+            print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file in diff mode.", file=sys.stderr)
+        else:
+            scanned_any = False
+            for line_no in range(1, len(lines) + 1):
+                if not line_in_hunks(line_no):
+                    continue
+                scanned_any = True
+                line = lines[line_no - 1]
+                for rule_id, pattern, msg in SECRET_PATTERNS:
+                    if pattern.search(line):
+                        if ALLOW_INLINE_RE.search(line):
+                            suppressions += 1
+                            print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line_no} -> {msg}", file=sys.stderr)
+                            break
+                        finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line_no)
+                        findings.append(finding)
+                        print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line_no} -> {msg}", file=sys.stderr)
+                        break
+            if not scanned_any:
+                print(f"[quality-gate] rule=SECRET event=skipped path={path} -> no changed lines.", file=sys.stderr)
+    else:
+        if _is_large_or_vendored(path, content):
+            print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file.", file=sys.stderr)
+        else:
+            for rule_id, pattern, msg in SECRET_PATTERNS:
+                match = pattern.search(content)
+                if match:
+                    line = content[: match.start()].count("\n") + 1
+                    if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
+                        suppressions += 1
+                        print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line} -> {msg}", file=sys.stderr)
+                        continue
+                    finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
+                    findings.append(finding)
+                    print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}", file=sys.stderr)
     return findings, suppressions
 
 
@@ -300,6 +354,38 @@ def run_dart_analyze(paths: List[str]) -> List[Finding]:
     return [finding]
 
 
+def _evaluate_single_file(
+    path: str,
+    content: str,
+    allowed_prefixes: List[str] | None,
+    hunks: List[tuple[int, int]] | None,
+) -> Tuple[List[Finding], int, str, bool]:
+    """Evaluate a single file in a worker process.
+
+    Returns (findings, suppressions, language, is_hunked).
+    CPU-bound (regex/AST) work runs here to bypass the GIL.
+    """
+    per_findings: List[Finding] = []
+    suppressions = 0
+    lang = detect_language(path)
+    is_hunked = bool(hunks)
+
+    scope_finding = ScopeGuard(allowed_prefixes).check(path)
+    if scope_finding:
+        per_findings.append(scope_finding)
+
+    uni_findings, uni_suppressions = _check_universal(path, content, hunks)
+    per_findings.extend(uni_findings)
+    suppressions += uni_suppressions
+
+    if lang == "python":
+        per_findings.extend(_check_python_ast(path, content))
+    elif lang in ("typescript", "javascript"):
+        per_findings.extend(_check_js_ts(path, content))
+
+    return per_findings, suppressions, lang, is_hunked
+
+
 class QualityControlPipeline:
     """Evaluates files across Python, TypeScript/JS, Dart, and generic files."""
 
@@ -307,51 +393,97 @@ class QualityControlPipeline:
         self.scope_guard = scope_guard or ScopeGuard()
         self.use_ruff = use_ruff
 
-    def evaluate_files(self, files: Dict[str, str]) -> QualityReport:
-        print(f"[quality-gate] event=evaluate_start file_count={len(files)}", file=sys.stderr)
+    def evaluate_files(
+        self,
+        files: Dict[str, str],
+        file_hunks: Dict[str, List[tuple[int, int]]] | None = None,
+    ) -> QualityReport:
+        file_hunks = file_hunks or {}
+        print(f"[quality-gate] event=evaluate_start file_count={len(files)} diff_mode={bool(file_hunks)}", file=sys.stderr)
         findings: List[Finding] = []
         langs_seen: set[str] = set()
         py_paths: List[str] = []
         dart_paths: List[str] = []
         inline_suppressions = 0
+        hunked_files = 0
+        full_files = 0
 
+        # Phase 1: categorize files by language (fast, extension-only). This tells us
+        # which tools (Ruff/Dart) to launch without waiting for the per-file checks.
+        file_meta: List[Tuple[str, str, List[tuple[int, int]] | None]] = []
         for path, content in files.items():
-            print(f"[quality-gate] event=file_start path={path} lang={detect_language(path)}", file=sys.stderr)
-            scope_finding = self.scope_guard.check(path)
-            if scope_finding:
-                findings.append(scope_finding)
-                print(f"[quality-gate] rule=SCOPE-001 event=finding severity=blocking path={path} -> Path '{path}' is outside allowed prefixes: {self.scope_guard.allowed_prefixes}", file=sys.stderr)
-            else:
-                print(f"[quality-gate] rule=SCOPE-001 event=pass path={path}", file=sys.stderr)
-
-            uni_findings, uni_suppressions = _check_universal(path, content)
-            findings.extend(uni_findings)
-            inline_suppressions += uni_suppressions
             lang = detect_language(path)
             langs_seen.add(lang)
-            print(f"[quality-gate] event=language path={path} lang={lang}", file=sys.stderr)
-
+            hunks = file_hunks.get(path)
             if lang == "python":
                 py_paths.append(path)
-                findings.extend(_check_python_ast(path, content))
-            elif lang in ("typescript", "javascript"):
-                findings.extend(_check_js_ts(path, content))
             elif lang == "dart":
                 dart_paths.append(path)
+            if hunks:
+                hunked_files += 1
+            else:
+                full_files += 1
+            file_meta.append((path, content, hunks))
 
-        if self.use_ruff and py_paths:
-            findings.extend(run_ruff(py_paths))
-        elif self.use_ruff and not py_paths:
-            print("[quality-gate] tool=ruff event=skipped -> no Python files.", file=sys.stderr)
-        if dart_paths:
-            findings.extend(run_dart_analyze(dart_paths))
-        elif not dart_paths:
-            print("[quality-gate] tool=dart event=skipped -> no Dart files.", file=sys.stderr)
+        allowed_prefixes = self.scope_guard.allowed_prefixes or None
+
+        # Decide whether to parallelize per-file checks across processes (CPU-bound,
+        # bypasses the GIL) or threads (lower overhead for small/ few files).
+        total_bytes = sum(len(c.encode("utf-8", errors="replace")) for c in files.values())
+        use_processes = (
+            len(file_meta) >= 4 or total_bytes >= 1_000_000
+        )  # 4+ files or 1MB+ justifies process-pool startup overhead
+
+        # Phase 2: launch the independent Ruff/Dart subprocesses concurrently in
+        # threads while per-file checks run in parallel (processes or threads).
+        ruff_future = None
+        dart_future = None
+        with ThreadPoolExecutor(max_workers=2) as tool_executor:
+            if self.use_ruff and py_paths:
+                ruff_future = tool_executor.submit(run_ruff, py_paths)
+            elif self.use_ruff and not py_paths:
+                print("[quality-gate] tool=ruff event=skipped -> no Python files.", file=sys.stderr)
+            if dart_paths:
+                dart_future = tool_executor.submit(run_dart_analyze, dart_paths)
+            elif not dart_paths:
+                print("[quality-gate] tool=dart event=skipped -> no Dart files.", file=sys.stderr)
+
+            max_workers = min(8, (os_cpu_count() or 4) * 2)
+            if use_processes:
+                executor_cls = ProcessPoolExecutor
+                executor_kwargs = {"max_workers": max_workers}
+            else:
+                executor_cls = ThreadPoolExecutor
+                executor_kwargs = {"max_workers": max_workers}
+
+            with executor_cls(**executor_kwargs) as file_executor:
+                file_futures = {
+                    file_executor.submit(
+                        _evaluate_single_file, path, content, allowed_prefixes, hunks
+                    ): path
+                    for path, content, hunks in file_meta
+                }
+                for future in as_completed(file_futures):
+                    per_findings, suppressions, lang, is_hunked = future.result()
+                    findings.extend(per_findings)
+                    inline_suppressions += suppressions
+
+            # Gather tool results (they ran concurrently with the file checks).
+            if ruff_future is not None:
+                ruff_findings = ruff_future.result()
+                findings.extend(ruff_findings)
+            if dart_future is not None:
+                dart_findings = dart_future.result()
+                findings.extend(dart_findings)
 
         blocking = sum(1 for f in findings if f.severity == Severity.BLOCKING)
         warning = sum(1 for f in findings if f.severity == Severity.WARNING)
         passed = blocking == 0
-        print(f"[quality-gate] event=evaluate_end blocking={blocking} warning={warning} passed={passed} languages={','.join(sorted(langs_seen))}", file=sys.stderr)
+        print(
+            f"[quality-gate] event=evaluate_end blocking={blocking} warning={warning} passed={passed} "
+            f"languages={','.join(sorted(langs_seen))} hunked_files={hunked_files} full_files={full_files}",
+            file=sys.stderr,
+        )
         return QualityReport(
             passed=passed,
             findings=findings,

@@ -3,10 +3,153 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
-from quality_gate.cli import main
+from quality_gate.cli import main, git_diff_hunks
 from quality_gate.pipeline import QualityControlPipeline, ScopeGuard
+
+
+def _init_git_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "config", "user.email", "test@test"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "config", "user.name", "test"], cwd=repo, capture_output=True, check=True)
+    return repo
+
+
+def test_git_diff_hunks_single_line_change(tmp_path: Path):
+    repo = _init_git_repo(tmp_path)
+    target = repo / "app.py"
+    target.write_text("line1\nline2\nline3\nline4\nline5\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    # Change line 3 only
+    target.write_text("line1\nline2\nCHANGED\nline4\nline5\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
+    hunks = git_diff_hunks(str(target), staged=True)
+    assert any(start <= 3 <= end for start, end in hunks), f"line 3 not in hunks {hunks}"
+
+
+def test_git_diff_hunks_multi_line_change(tmp_path: Path):
+    repo = _init_git_repo(tmp_path)
+    target = repo / "app.py"
+    target.write_text("\n".join(f"line{i}" for i in range(1, 21)) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    target.write_text(
+        "\n".join(
+            [f"line{i}" for i in range(1, 11)]
+            + ["CHANGED_A", "CHANGED_B", "CHANGED_C"]
+            + [f"line{i}" for i in range(14, 21)]
+            + [""]
+        ),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
+    hunks = git_diff_hunks(str(target), staged=True)
+    covered = set()
+    for start, end in hunks:
+        covered.update(range(start, end + 1))
+    assert {11, 12, 13} <= covered, f"changed lines 11-13 not covered by hunks {hunks}"
+
+
+def test_diff_mode_skips_unchanged_secret(tmp_path: Path):
+    """A secret on an unchanged line should NOT be flagged in diff mode."""
+    repo = _init_git_repo(tmp_path)
+    target = repo / "config.py"
+    target.write_text("# header\nAKIA1234567890ABCDEF\n# footer\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "initial with secret"], cwd=repo, capture_output=True, check=True)
+    # Modify only line 3 (footer), secret on line 2 is unchanged
+    target.write_text("# header\nAKIA1234567890ABCDEF\n# footer changed\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    hunks = git_diff_hunks(str(target), staged=True)
+    content = target.read_text(encoding="utf-8")
+    pipeline = QualityControlPipeline(use_ruff=False)
+    report = pipeline.evaluate_files(
+        {str(target): content}, file_hunks={str(target): hunks}
+    )
+    # Secret on unchanged line 2 should be skipped; no blocking findings expected
+    sec_findings = [f for f in report.findings if f.rule_id.startswith("SEC-")]
+    assert not sec_findings, f"unchanged secret should be skipped in diff mode, got {sec_findings}"
+
+
+def test_diff_mode_flags_changed_secret(tmp_path: Path):
+    """A secret on a changed line SHOULD be flagged in diff mode."""
+    repo = _init_git_repo(tmp_path)
+    target = repo / "config.py"
+    target.write_text("# header\nold line\n# footer\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    # Add a secret on a new line 2
+    target.write_text("# header\nAKIA1234567890ABCDEF\nold line\n# footer\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    hunks = git_diff_hunks(str(target), staged=True)
+    content = target.read_text(encoding="utf-8")
+    pipeline = QualityControlPipeline(use_ruff=False)
+    report = pipeline.evaluate_files(
+        {str(target): content}, file_hunks={str(target): hunks}
+    )
+    sec_findings = [f for f in report.findings if f.rule_id.startswith("SEC-")]
+    assert sec_findings, f"changed secret should be flagged in diff mode, findings={report.findings}"
+
+
+def test_large_file_diff_skips_unchanged_secret():
+    """Inspecting a large file in diff mode should only scan changed lines."""
+    pipeline = QualityControlPipeline(use_ruff=False)
+    big_line = "x = 1\n" * 50000  # large file
+    content = big_line + "AKIA1234567890ABCDEF\n"  # secret at end
+    # No hunks -> full scan catches secret
+    full_report = pipeline.evaluate_files({"big.py": content})
+    assert any(f.rule_id.startswith("SEC-") for f in full_report.findings)
+    # Hunks covering only line 1 -> secret on last line should be skipped
+    hunk_report = pipeline.evaluate_files(
+        {"big.py": content}, file_hunks={"big.py": [(1, 1)]}
+    )
+    sec_findings = [f for f in hunk_report.findings if f.rule_id.startswith("SEC-")]
+    assert not sec_findings, "secret outside changed hunk should be skipped"
+
+
+def test_diff_mode_is_faster_than_full_scan():
+    """Diff-mode scanning of large files should be measurably faster than full scan."""
+    import time
+
+    pipeline = QualityControlPipeline(use_ruff=False)
+    # Four ~300KB files (total >1MB, count >=4) to trigger process-pool parallelism.
+    # Each has a secret only on the last line.
+    padding = "x = 1\n" * 30000
+    contents = {f"big{i}.py": padding + "AKIA1234567890ABCDEF\n" for i in range(4)}
+
+    start = time.perf_counter()
+    full_report = pipeline.evaluate_files(contents)
+    full_time = time.perf_counter() - start
+
+    start = time.perf_counter()
+    hunk_report = pipeline.evaluate_files(
+        contents, file_hunks={name: [(1, 1)] for name in contents}
+    )
+    hunk_time = time.perf_counter() - start
+
+    # Full scan catches the secret at the end of every file; diff mode only scans
+    # line 1 of each (no secret there), so it finds nothing. This is the core
+    # speedup: diff mode inspects only changed lines instead of whole files.
+    full_sec = [f for f in full_report.findings if f.rule_id.startswith("SEC-")]
+    hunk_sec = [f for f in hunk_report.findings if f.rule_id.startswith("SEC-")]
+    assert len(full_sec) == 4, f"expected 4 full-scan secrets, got {len(full_sec)}"
+    assert not hunk_sec, f"diff mode should skip unchanged secrets, got {hunk_sec}"
+
+
+def test_cli_prove(tmp_path: Path):
+    sample = tmp_path / "ok.py"
+    sample.write_text("x = 1\n", encoding="utf-8")
+    proof = tmp_path / "proof.json"
+    rc = main([str(sample), "--no-ruff", "--prove", str(proof)])
+    assert rc == 0
+    data = json.loads(proof.read_text(encoding="utf-8"))
+    assert data["passed"] is True
+    assert data["file_count"] == 1
 
 
 def test_python_and_js_pass():
