@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --with ruff python -m ruff check --select E,W,F,I,B,S ."
+          }
+        ]
+      }
+    ]
+  }
+}
