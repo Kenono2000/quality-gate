@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "contexts": {
+    "medical": {
+      "domain": "healthcare",
+      "require_approval_on_violation": true,
+      "pii_redaction": ["ssn", "mrn", "email", "phone"],
+      "required_disclaimer": "Disclaimer: Informational only; not a substitute for professional medical advice.",
+      "blocked_patterns": [
+        {
+          "name": "diagnostic_claim",
+          "pattern": "\\b(you\\s+(definitely\\s+)?have\\s+\\w+|i\\s+diagnose\\s+you)\\b"
+        },
+        {
+          "name": "medication_discontinuation",
+          "pattern": "\\b(stop\\s+taking\\s+your\\s+medication|discontinue\\s+prescribed)\\b"
+        },
+        {
+          "name": "dosage_prescription",
+          "pattern": "\\b(take\\s+\\d+\\s*(mg|ml)\\s+daily|prescribe\\s+you)\\b"
+        }
+      ]
+    }
+  }
+}

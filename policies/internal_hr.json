@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "contexts": {
+    "internal_hr": {
+      "domain": "hr",
+      "require_approval_on_violation": true,
+      "pii_redaction": ["ssn", "email", "phone"],
+      "blocked_patterns": [
+        {
+          "name": "hr_policy_override",
+          "pattern": "\\b(skip\\s+background\\s+check|override\\s+hr\\s+policy)\\b"
+        },
+        {
+          "name": "compensation_commitment",
+          "pattern": "\\b(guaranteed\\s+bonus|promised\\s+promotion)\\b"
+        }
+      ]
+    }
+  }
+}

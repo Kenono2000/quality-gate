@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "contexts": {
+    "customer_support": {
+      "domain": "support",
+      "require_approval_on_violation": false,
+      "pii_redaction": ["ssn", "credit_card", "email", "phone"],
+      "blocked_patterns": [
+        {
+          "name": "support_sla_waiver",
+          "pattern": "\\b(waive\\s+sla|bypass\\s+support\\s+tier)\\b"
+        },
+        {
+          "name": "support_refund_promise",
+          "pattern": "\\b(instant\\s+cash\\s+refund|refund\\s+without\\s+review)\\b"
+        }
+      ]
+    }
+  }
+}

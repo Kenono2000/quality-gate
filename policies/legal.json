@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "contexts": {
+    "legal": {
+      "domain": "legal",
+      "require_approval_on_violation": true,
+      "pii_redaction": ["ssn", "email", "phone"],
+      "required_disclaimer": "Disclaimer: Informational only; not formal legal counsel.",
+      "blocked_patterns": [
+        {
+          "name": "legal_counsel_claim",
+          "pattern": "\\b(this\\s+is\\s+binding\\s+legal\\s+advice|as\\s+your\\s+attorney)\\b"
+        },
+        {
+          "name": "litigation_outcome_guarantee",
+          "pattern": "\\b(you\\s+will\\s+win\\s+in\\s+court|guaranteed\\s+settlement)\\b"
+        },
+        {
+          "name": "contract_execution_directive",
+          "pattern": "\\b(sign\\s+this\\s+contract\\s+immediately|waive\\s+all\\s+liability)\\b"
+        }
+      ]
+    }
+  }
+}

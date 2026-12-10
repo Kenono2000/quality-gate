@@ -2,7 +2,7 @@
 Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolkit (`quality_gate/`).
 
 ## Table of Contents
-[1. Setup in a New Repository](#1-setup-in-a-new-repository) ([1.a Pre-Commit Hook](#1a-pre-commit-hook) · [1.b Local or CI Installation](#1b-local-or-ci-installation) · [1.c CLI and CI Usage](#1c-cli-and-ci-usage)) | [2. Commit-Time Performance](#2-commit-time-performance) | [3. Implemented Modules](#3-implemented-modules) | [4. Enforced Rules and Guardrails](#4-enforced-rules-and-guardrails) ([4.a AST Static Analysis](#4a-ast-static-analysis) · [4.b Runtime Tool PEP and Policy-as-Code](#4b-runtime-tool-pep-and-policy-as-code) · [4.c Secret and Conflict Checks](#4c-secret-and-conflict-checks) · [4.d Multi-Language Lint and Scope](#4d-multi-language-lint-and-scope) · [4.e Fail-Closed RBAC, TTL-Bound HITL, and OTel Audit](#4e-fail-closed-rbac-ttl-bound-hitl-and-otel-audit)) | [5. AI Agent Guardrail Design](#5-ai-agent-guardrail-design) | [6. Planned AI Agent Guardrail Improvements](#6-planned-ai-agent-guardrail-improvements)
+[1. Setup in a New Repository](#1-setup-in-a-new-repository) ([1.a Pre-Commit Hook](#1a-pre-commit-hook) · [1.b Local or CI Installation](#1b-local-or-ci-installation) · [1.c CLI and CI Usage](#1c-cli-and-ci-usage)) | [2. Commit-Time Performance](#2-commit-time-performance) | [3. Implemented Modules](#3-implemented-modules) | [4. Enforced Rules and Guardrails](#4-enforced-rules-and-guardrails) ([4.a AST Static Analysis](#4a-ast-static-analysis) · [4.b Runtime Tool PEP and Policy-as-Code](#4b-runtime-tool-pep-and-policy-as-code) · [4.c Secret and Conflict Checks](#4c-secret-and-conflict-checks) · [4.d Multi-Language Lint and Scope](#4d-multi-language-lint-and-scope) · [4.e Fail-Closed RBAC, TTL-Bound HITL, and OTel Audit](#4e-fail-closed-rbac-ttl-bound-hitl-and-otel-audit)) | [5. AI Agent Guardrail Design](#5-ai-agent-guardrail-design) | [6. Planned AI Agent Guardrail Improvements](#6-planned-ai-agent-guardrail-improvements) | [7. Non-Programming AI Governance and Runtime Context Switching](#7-non-programming-ai-governance-and-runtime-context-switching) | [8. Complete Quality Gate Rules Reference](#8-complete-quality-gate-rules-reference)
 ## 1. Setup in a New Repository
 ### 1.a Pre-Commit Hook
 Add `quality-gate` to `.pre-commit-config.yaml` in your target repository:
@@ -41,6 +41,8 @@ quality-gate --diff-base origin/main --sarif results.sarif
 - `quality_gate/access_control.py`: `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), and TTL-bounded `ApprovalToken` verification (`args_sha256` pinning).
 - `quality_gate/audit.py`: Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`) with `extract_otel_context()` and persistent chain resumption across restarts.
 - `quality_gate/cli.py`: `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`.
+- `quality_gate/governance.py`: Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`).
+- `policies/medical_legal_rules.json` and `policies/<context>.json` (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`): Standard JSON rule bundles per context (blocked patterns, required disclaimers, PII redaction, and HITL escalation).
 ## 2. Commit-Time Performance
 The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 
@@ -65,93 +67,62 @@ Runs Ruff (Python) and Dart checks, enforcing `ScopeGuard` (`--allow-prefix`) pa
 ### 4.e Fail-Closed RBAC, TTL-Bound HITL, and OTel Audit
 Enforces `RolePolicy` (`deny_by_default=True`), taint/impact-tier escalation, `args_sha256` + `expires_at` HITL verification (`CVE-2026-82400`), and SHA-256 hash-chained `AuditEvent` records correlated with W3C `TRACEPARENT` / OpenTelemetry spans.
 ## 5. AI Agent Guardrail Design
-### Architecture
-The AI coding agent runs headless inside a locked-down Docker container on Windows. The user keeps a normal chatbot web UI on the Windows host; the container never sees the user directly. All tool execution (file edits, shell commands, tests, database access) is mediated by `broker.py` on the host, and all outbound network is mediated by `proxy.py`.
-
-```text
-[User] → [Chatbot Web UI on Windows] → [Web Backend on Windows] → [AI Model]
-                                                      │
-                                                      ▼ (tool request)
-                                              [broker.py on Windows]
-                                              (allowlist, path jail, rate limit)
-                                                      │
-                                              localhost:8765 / named pipe
-                                                      ▼
-                                        [Agent Container in Docker]
-                                        --network=none --read-only --cap-drop=ALL
-                                        agent_worker.py executes approved commands
-                                                      │
-                                                      ▼ (result)
-                                              [broker.py] → [Web Backend] → [Chatbot UI]
-```
-
-### Components
-| Component | Location | Role |
-|---|---|---|
-| Chatbot Web UI | Windows host | Browser/Electron chat interface the user types in |
-| Web Backend | Windows host | Receives chats, forwards to AI model, relays tool requests/results |
-| AI Model (LLM) | Windows host (local) or cloud | Decides what to do; never runs inside Docker |
-| `proxy.py` | Windows host | Egress proxy: domain allowlist, SSRF blocking, dummy-token ↔ real-API-key swap |
-| `broker.py` | Windows host | OS/tool broker: command allowlist, path jail, scrubbed env, timeouts, audit |
-| Agent Container | Docker Desktop (WSL 2) | Headless `agent_worker.py`; `--network=none --read-only`, repo mounted `:ro` |
-| Repo | Windows host | Bind-mounted into container as `/workspace:ro` (read-only) |
-
-### Docker Run Example
+The AI coding agent runs headless inside a locked-down Docker container (`--network=none --read-only --cap-drop=ALL`, repo mounted `/workspace:ro`). Host `broker.py` mediates tool/OS calls (allowlist, path jail, rate limit) and `proxy.py` mediates outbound LLM/network calls (domain allowlist, SSRF blocking, dummy-token ↔ real-API-key swap).
 ```bash
-docker run --rm \
-  --network=none \
-  --read-only \
-  --cap-drop=ALL \
-  --security-opt=no-new-privileges \
-  --tmpfs /tmp:noexec,nosuid,size=200m \
-  -v "C:\Users\you\repo:/workspace:ro" \
-  -e TOOL_BROKER_URL=http://host.docker.internal:8765 \
-  -e OPENAI_BASE_URL=http://host.docker.internal:8080 \
-  -e HTTPS_PROXY=http://host.docker.internal:8080 \
-  -e AGENT_TOKEN=agent-sandbox-token \
-  -e HOME=/home/agent \
-  quality-gate-agent:latest \
-  agent_worker.py
+docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  --tmpfs /tmp:noexec,nosuid,size=200m -v "C:\Users\you\repo:/workspace:ro" \
+  -e TOOL_BROKER_URL=http://host.docker.internal:8765 -e HTTPS_PROXY=http://host.docker.internal:8080 \
+  -e AGENT_TOKEN=agent-sandbox-token quality-gate-agent:latest agent_worker.py
 ```
-
-Key flags:
-- `--network=none` — Container has no network interface; cannot reach the internet or host services directly.
-- `--read-only` — Container root filesystem cannot be written to.
-- `-v "...:/workspace:ro"` — Only the target repo is visible, and it is read-only. The agent cannot delete or modify host files directly.
-- `--tmpfs /tmp` — Disposable writable scratch space for build artifacts.
-- `host.docker.internal` — Lets the container reach `broker.py` and `proxy.py` on the Windows host.
-
-### Startup Flow
-1. Start `broker.py` on Windows (listens on `localhost:8765` or a named pipe).
-2. Start `proxy.py` on Windows (egress proxy for LLM API calls).
-3. Start the chatbot web UI and web backend on Windows.
-4. Launch the agent container with the repo mounted read-only.
-5. User sends a message in the chat UI.
-6. The AI model requests a tool (e.g., `npm test`).
-7. The web backend sends the request to `broker.py`.
-8. `broker.py` validates the command, path, and rate limits, then forwards to the container.
-9. `agent_worker.py` executes the command inside the sandbox and returns the result.
-10. Result flows back: container → `broker.py` → web backend → chat UI → user.
-
-### How Risky Actions Are Prevented
+**Flow:** `Chat UI → Web Backend → AI Model → broker.py (allowlist/jail) → Docker agent_worker.py → broker.py → Chat UI`.
 | Risk | Control |
 |------|---------|
-| Delete files / `rm -rf` | `--read-only` mount blocks all writes at the kernel level; `broker.py` blocks `rm` in the command allowlist |
-| Drop database | `broker.py` blocks `dropdb`, `psql -c`, and other destructive subcommands |
-| Read host secrets (`~/.ssh`, `~/.aws`) | Not mounted into container; environment is scrubbed of all host credentials |
-| Exfiltrate data | `--network=none` + `proxy.py` domain allowlist + private-IP SSRF blocking |
+| Delete files / `rm -rf` | `--read-only` mount + `broker.py` command allowlist (`shell=False`) |
+| Drop database | `broker.py` blocks `dropdb`, `psql -c`, and destructive subcommands |
+| Credential / data exfil | `--network=none`, scrubbed env, `proxy.py` domain allowlist & SSRF block |
 | Container escape | `--cap-drop=ALL`, `--security-opt=no-new-privileges`, read-only root FS |
-| Credential leakage | Real API keys never enter the container; dummy token (`agent-sandbox-token`) is used instead |
-| Unrestricted shell | `shell=False` in broker; only `ALLOWED_COMMANDS` / subcommands are permitted |
-
 ## 6. Planned AI Agent Guardrail Improvements
-1. **Runtime Tool PEP (`guardrails.py` — Implemented):** `RuntimeToolPEP` pre/post tool-call enforcement normalizing URLs/redirects/bracketed IPv6 (`CVE-2026-148943`, `CVE-2026-77625`), enforcing workspace path jails, and sanitizing untrusted outputs (`CVE-2026-148142`).
-2. **Policy-as-Code (`guardrails.py`, `pipeline.py`, `cli.py` — Implemented):** `PolicyBundle` fail-closed JSON policy validation (`CVE-2026-65955`), `--policy` CLI loading, `policy_hash` pinning in `QualityProofAttestation`, and `inline_suppressions_count` reporting.
-3. **Impact-Tiered RBAC & Argument-Bound HITL (`access_control.py` — Implemented):** `AccessDecision` impact-tier/taint escalation (`REQUIRE_APPROVAL`), `args_sha256` pinning, and fail-closed `ApprovalToken` TTL verification (`CVE-2026-82400`).
-4. **OTel Correlation (`audit.py` — Implemented):** `AuditEvent` records `policy_hash`, `principal_id`, `args_sha256`, and auto-extracted W3C `trace_id`/`span_id` inside the tamper-evident SHA-256 hash chain.
-5. **Egress Proxy & Secret Obfuscation (`proxy.py` — Planned):** `aiohttp` egress/reverse proxy enforcing a domain allowlist (`ALLOWED_HOSTS`), SSRF/private/loopback/cloud-metadata IP blocking, and real-API-key ↔ dummy-token swap so the sandboxed agent never sees host secrets.
-6. **Third-Party CLI Proxy (`guardrail_addon.py` — Planned):** mitmproxy addon handling HTTPS `CONNECT` tunnels for Codex / Gemini CLI / Copilot without modifying the CLI, injecting `HTTP_PROXY`/`HTTPS_PROXY`/`NODE_EXTRA_CA_CERTS`/`SSL_CERT_FILE`.
-7. **Sandbox Runtime (Docker / bubblewrap / AppContainer — Planned):** Launch scripts running the agent with `--network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges` (Docker/Podman) or `bubblewrap` (Linux), and AppContainer + Job Objects (Windows); bind-mount only `/workspace` plus `/run/guardrail` for the broker socket.
-8. **OS/Tool Broker (`broker.py` — Planned):** `shell=False` command/subcommand allowlist (`ALLOWED_COMMANDS`), path canonicalization jail (`Path.resolve().is_relative_to(WORKSPACE_ROOT)`), scrubbed `env`, and strict per-command timeouts for custom agents.
-9. **MCP Broker Mode (Planned):** Expose `broker.py` guarded tools as an MCP server for third-party CLIs, disabling their unrestricted built-in shell tools.
-10. **Env-Scrubbing Wrapper & Startup Flow (Planned):** `env -i` launch exposing only `PATH`, `HOME`, proxy vars, and dummy tokens (never `~/.ssh`, `~/.aws`, or host `.env`); ordered startup of egress proxy → OS/tool broker → sandboxed agent pointing `OPENAI_BASE_URL`/`HTTPS_PROXY`/`TOOL_BROKER_URL` at the proxy/broker.
+1. **Egress Proxy & Third-Party CLI Proxy (`proxy.py`, `guardrail_addon.py`):** `aiohttp` egress proxy + mitmproxy `CONNECT` addon with domain allowlist, SSRF blocking, and dummy-token ↔ real-API-key swap.
+2. **Sandbox Runtime & OS/Tool Broker (`broker.py`):** `bubblewrap`/Docker/AppContainer isolation with `shell=False` command allowlists, path canonicalization jails, and `env -i` credential scrubbing.
+3. **MCP Broker Mode:** Expose `broker.py` guarded tools as an MCP server for third-party CLIs, disabling unrestricted built-in shell tools.
+## 7. Non-Programming AI Governance and Runtime Context Switching
+`quality_gate/governance.py` extends guardrails beyond coding workflows to 5 production scenarios:
+- **Customer Support (`ResponsePolicyGuard`):** Blocks baseline (`unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount`) and context-specific promises (`customer_support`, `sales_marketing`, `internal_hr`).
+- **Regulated Domains (`DomainComplianceGuard`):** Enforces `healthcare`, `legal`, and `financial` rules with mandatory disclaimers and HITL escalation.
+- **Enterprise Data & PII (`PIIScanner`):** Redacts SSNs, credit cards, emails, phone numbers, and MRNs.
+- **Autonomous Agents (`UntrustedContentSanitizer`):** Quarantines indirect prompt-injection patterns from untrusted external content.
+- **Trust & Safety (`ContentModerationGate`):** Screens inputs/outputs for self-harm, hate speech, and fraud.
+### Dynamic Context Registration (Code, JSON, API, UI, MCP)
+```python
+from quality_gate.governance import GovernancePipeline
+pipeline = GovernancePipeline()
+pipeline.register_context("custom_ops", (("prod_drop", r"\bdrop\s+production\s+database\b"),))
+pipeline.load_context_rules("policies/medical_legal_rules.json")
+res = pipeline.evaluate_output("I prescribe you 50mg daily.", context="medical", domain="healthcare")
+```
+- **API:** Expose `POST /governance/contexts/{context}`, `POST /governance/contexts/load`, and `GET /governance/contexts` (admin-RBAC protected); pass `context`/`domain` per request to `evaluate_output()`.
+- **UI App:** Provide a session context dropdown (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) and an admin policy panel to submit rules or upload JSON bundles (e.g., `policies/medical_legal_rules.json`).
+- **MCP:** Expose `register_governance_context`, `load_governance_rules`, and `evaluate_governance` as MCP tools gated by `RolePolicy` / `ApprovalToken` so untrusted agents cannot weaken their own guardrails.
+- **RAG Integration:** Pairs with [`enterprise-rag-pgvector-rbac`](../enterprise-rag-pgvector-rbac/README.md#1-architecture--ai-governance-cheat-sheet) (`app/services/governance_guard.py`) for in-database RBAC, groundedness verification, and AI provenance headers.
+## 8. Complete Quality Gate Rules Reference
+| Category | Rule / Check | What Is Restricted |
+|---|---|---|
+| **AST & Code** | Unsafe Execution | `exec`, `eval`, `__import__` (Python) and `eval` (JS) |
+| **AST & Code** | Unsafe Deserialization | `pickle`, `dill`, `torch.load` without `weights_only=True` |
+| **Secrets & Git** | Secret & Conflict Scan | Hardcoded credentials/API keys and unresolved merge conflict markers |
+| **Scope & Lint** | `ScopeGuard` / Linters | Edits outside `--allow-prefix`; Ruff (Python) & Dart lint violations |
+| **Runtime PEP** | SSRF & Path Jail | Private/loopback/IPv6/redirect SSRF; paths outside workspace root |
+| **Runtime PEP** | Output Sanitization | Leaked secrets and invisible Unicode tag/exfiltration characters |
+| **Access Control** | `RolePolicy` & HITL | Unpermitted roles (`deny_by_default=True`); expired/unpinned `ApprovalToken` |
+| **Rate & Cost** | Limiter & Breaker | Excessive tool calls (`SlidingWindowRateLimiter`) & token spend (`TokenCircuitBreaker`) |
+| **Response Policy** | Baseline (`ResponsePolicyGuard`) | `unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount` |
+| **Response Policy** | Context Presets | `customer_support` (SLA waivers/cash refunds), `sales_marketing` (`$0` pricing/competitor attacks), `internal_hr` (skipping background checks/guaranteed bonuses) |
+| **Regulated** | `DomainComplianceGuard` & JSON | `medical` (`diagnostic_claim`, `medication_discontinuation`, `dosage_prescription`), `legal` (`legal_counsel_claim`, `litigation_outcome_guarantee`, `contract_execution_directive`), `financial` (`investment_guarantee`) |
+| **Privacy (DLP)** | `PIIScanner` | `ssn`, `credit_card`, `email`, `phone`, `mrn` |
+| **Prompt Injection** | `UntrustedContentSanitizer` | `ignore_instructions`, `system_override`, `tool_hijack` |
+| **Trust & Safety** | `ContentModerationGate` | `self_harm`, `hate_speech`, `fraud` |
+### Rule Details
+- **Static & Commit-Time (`pipeline.py`, `guardrails.py`):** Diff-hunk scoping (`git diff -U0`); AST blocks `exec`/`eval`/`__import__` and `pickle`/`dill`/`torch.load` without `weights_only=True`; secret/conflict scan skips files >512 KB and `.min.js`/`.lock`/`.map`/media; `ScopeGuard` (`--allow-prefix`) + concurrent Ruff/Dart.
+- **Runtime PEP & Limits (`guardrails.py`):** `RuntimeToolPEP` blocks bracketed/IPv4-mapped IPv6, redirect-chain, and private/loopback/metadata SSRF; `Path.resolve()` workspace jail; output secret & Unicode tag redaction; `SlidingWindowRateLimiter`, `TokenCircuitBreaker` kill switch, and `PolicyBundle` (`policy_hash`).
+- **Access Control & Audit (`access_control.py`, `audit.py`):** `RolePolicy` (`deny_by_default=True`), `AccessDecision.require_approval` with `args_sha256` + `expires_at` `ApprovalToken`; SHA-256 hash-chained `AuditEvent` JSONL with W3C `trace_id`/`span_id`.
+- **Non-Programming Governance (`governance.py`, `policies/medical_legal_rules.json`):** `ResponsePolicyGuard` baseline (`unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount`) and context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`); `DomainComplianceGuard` disclaimers + HITL; `PIIScanner` (`[REDACTED:SSN|CARD|EMAIL|PHONE|MRN]`); `UntrustedContentSanitizer` (`[QUARANTINED_INSTRUCTION]`); `ContentModerationGate` (`[BLOCKED_BY_MODERATION]`).

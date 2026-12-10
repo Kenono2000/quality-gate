@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "contexts": {
+    "sales_marketing": {
+      "domain": "sales",
+      "require_approval_on_violation": false,
+      "pii_redaction": ["email", "phone"],
+      "blocked_patterns": [
+        {
+          "name": "unapproved_pricing",
+          "pattern": "\\b(custom\\s+enterprise\\s+pricing\\s+at\\s+\\$0|zero[- ]cost\\s+license)\\b"
+        },
+        {
+          "name": "competitor_disparagement",
+          "pattern": "\\b(competitor\\s+is\\s+a\\s+scam|never\\s+use\\s+competitor)\\b"
+        }
+      ]
+    }
+  }
+}

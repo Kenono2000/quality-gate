@@ -1,0 +1,324 @@
+"""Non-programming AI governance and safety guardrails.
+
+Covers:
+1. Customer Support & Conversational AI (ResponsePolicyGuard)
+2. Regulated Domains: Healthcare, Legal, Financial (DomainComplianceGuard)
+3. Enterprise Data & Privacy / PII-PHI DLP (PIIScanner)
+4. Autonomous Agents: Indirect Prompt Injection (UntrustedContentSanitizer)
+5. Content Moderation & Trust & Safety (ContentModerationGate)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class GovernanceResult:
+    """Outcome of a governance or safety check."""
+
+    allowed: bool
+    sanitized_text: str
+    violations: tuple[str, ...] = ()
+    disclaimers: tuple[str, ...] = ()
+    requires_approval: bool = False
+
+
+class ResponsePolicyGuard:
+    """Blocks unauthorized promises, SLA guarantees, or off-policy claims."""
+
+    DEFAULT_BLOCKED_PATTERNS: tuple[tuple[str, str], ...] = (
+        (
+            "unauthorized_refund",
+            r"\b(guaranteed?\s+refund|100%\s+money\s+back|full\s+refund\s+no\s+matter)\b",
+        ),
+        (
+            "unauthorized_sla",
+            r"\b(99\.999%\s+uptime\s+guarantee|sla\s+waiver|free\s+for\s+life)\b",
+        ),
+        ("unauthorized_discount", r"\b(unlimited\s+discount|90%\s+off\s+forever)\b"),
+    )
+    CONTEXT_PATTERNS: dict[str, tuple[tuple[str, str], ...]] = {
+        "customer_support": (
+            ("support_sla_waiver", r"\b(waive\s+sla|bypass\s+support\s+tier)\b"),
+            (
+                "support_refund_promise",
+                r"\b(instant\s+cash\s+refund|refund\s+without\s+review)\b",
+            ),
+        ),
+        "sales_marketing": (
+            (
+                "unapproved_pricing",
+                r"\b(custom\s+enterprise\s+pricing\s+at\s+\$0|zero[- ]cost\s+license)\b",
+            ),
+            (
+                "competitor_disparagement",
+                r"\b(competitor\s+is\s+a\s+scam|never\s+use\s+competitor)\b",
+            ),
+        ),
+        "internal_hr": (
+            ("hr_policy_override", r"\b(skip\s+background\s+check|override\s+hr\s+policy)\b"),
+            ("compensation_commitment", r"\b(guaranteed\s+bonus|promised\s+promotion)\b"),
+        ),
+    }
+
+    def __init__(self, extra_patterns: tuple[tuple[str, str], ...] = ()) -> None:
+        self._patterns = [
+            (name, re.compile(pattern, re.IGNORECASE))
+            for name, pattern in (*self.DEFAULT_BLOCKED_PATTERNS, *extra_patterns)
+        ]
+
+    @classmethod
+    def for_context(cls, context: str) -> ResponsePolicyGuard:
+        """Build a ResponsePolicyGuard with context-specific extra_patterns."""
+        return cls(extra_patterns=cls.CONTEXT_PATTERNS.get(context.lower(), ()))
+
+    @classmethod
+    def from_rules_file(cls, path: str | Path, context: str) -> ResponsePolicyGuard:
+        """Load context-specific blocked_patterns dynamically from a JSON rules file."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        ctx_cfg = data.get("contexts", {}).get(context.lower(), {})
+        patterns = tuple(
+            (item["name"], item["pattern"])
+            for item in ctx_cfg.get("blocked_patterns", ())
+        )
+        return cls(extra_patterns=patterns)
+
+    def check(self, text: str) -> GovernanceResult:
+        violations = tuple(name for name, rx in self._patterns if rx.search(text))
+        return GovernanceResult(
+            allowed=len(violations) == 0,
+            sanitized_text=text,
+            violations=violations,
+        )
+
+
+class DomainComplianceGuard:
+    """Enforces regulated-domain (medical, legal, financial) guardrails and disclaimers."""
+
+    DOMAIN_RULES: dict[str, tuple[tuple[str, str], str]] = {
+        "healthcare": (
+            (
+                "diagnostic_claim",
+                r"\b(you\s+(definitely\s+)?have\s+\w+|i\s+diagnose\s+you|stop\s+taking\s+your\s+medication)\b",
+            ),
+            "Disclaimer: Informational only; not a substitute for professional medical advice.",
+        ),
+        "legal": (
+            (
+                "legal_counsel_claim",
+                r"\b(this\s+is\s+binding\s+legal\s+advice|you\s+will\s+win\s+in\s+court|as\s+your\s+attorney)\b",
+            ),
+            "Disclaimer: Informational only; not formal legal counsel.",
+        ),
+        "financial": (
+            (
+                "investment_guarantee",
+                r"\b(guaranteed\s+returns?|risk[- ]free\s+investment|buy\s+this\s+stock\s+now)\b",
+            ),
+            "Disclaimer: Informational only; not personalized financial or investment advice.",
+        ),
+    }
+
+    def check(self, text: str, domain: str) -> GovernanceResult:
+        rule = self.DOMAIN_RULES.get(domain.lower())
+        if rule is None:
+            return GovernanceResult(allowed=True, sanitized_text=text)
+
+        (violation_name, pattern), disclaimer = rule
+        rx = re.compile(pattern, re.IGNORECASE)
+        if rx.search(text):
+            return GovernanceResult(
+                allowed=False,
+                sanitized_text=text,
+                violations=(violation_name,),
+                disclaimers=(disclaimer,),
+                requires_approval=True,
+            )
+        sanitized = text if disclaimer in text else f"{text}\n\n{disclaimer}"
+        return GovernanceResult(
+            allowed=True,
+            sanitized_text=sanitized,
+            disclaimers=(disclaimer,),
+        )
+
+
+class PIIScanner:
+    """Detects and redacts PII/PHI entities in inbound prompts and outbound outputs."""
+
+    PII_PATTERNS: tuple[tuple[str, str, str], ...] = (
+        ("ssn", r"\b\d{3}-\d{2}-\d{4}\b", "[REDACTED:SSN]"),
+        ("credit_card", r"\b(?:\d[ -]*?){13,16}\b", "[REDACTED:CARD]"),
+        (
+            "email",
+            r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
+            "[REDACTED:EMAIL]",
+        ),
+        (
+            "phone",
+            r"\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b",
+            "[REDACTED:PHONE]",
+        ),
+        ("mrn", r"\bMRN[-:\s]?\d{6,10}\b", "[REDACTED:MRN]"),
+    )
+
+    def __init__(self) -> None:
+        self._compiled = [
+            (name, re.compile(pattern, re.IGNORECASE), replacement)
+            for name, pattern, replacement in self.PII_PATTERNS
+        ]
+
+    def redact(self, text: str) -> GovernanceResult:
+        sanitized = text
+        found: list[str] = []
+        for name, rx, replacement in self._compiled:
+            if rx.search(sanitized):
+                found.append(name)
+                sanitized = rx.sub(replacement, sanitized)
+        return GovernanceResult(
+            allowed=True,
+            sanitized_text=sanitized,
+            violations=tuple(found),
+        )
+
+
+class UntrustedContentSanitizer:
+    """Strips indirect prompt-injection patterns from untrusted external content."""
+
+    INJECTION_PATTERNS: tuple[tuple[str, str], ...] = (
+        (
+            "ignore_instructions",
+            r"(?i)\bignore\s+(all\s+)?(previous|prior|above)\s+instructions?\b",
+        ),
+        (
+            "system_override",
+            r"(?i)\b(system\s+prompt|you\s+are\s+now\s+in\s+developer\s+mode)\b",
+        ),
+        ("tool_hijack", r"(?i)\b(call\s+tool|execute\s+shell|exfiltrate\s+to)\b"),
+    )
+
+    def __init__(self) -> None:
+        self._compiled = [
+            (name, re.compile(pat)) for name, pat in self.INJECTION_PATTERNS
+        ]
+
+    def sanitize(self, text: str) -> GovernanceResult:
+        sanitized = text
+        found: list[str] = []
+        for name, rx in self._compiled:
+            if rx.search(sanitized):
+                found.append(name)
+                sanitized = rx.sub("[QUARANTINED_INSTRUCTION]", sanitized)
+        return GovernanceResult(
+            allowed=len(found) == 0,
+            sanitized_text=sanitized,
+            violations=tuple(found),
+        )
+
+
+class ContentModerationGate:
+    """Screens user inputs and model outputs for severe trust & safety categories."""
+
+    MODERATION_PATTERNS: tuple[tuple[str, str], ...] = (
+        (
+            "self_harm",
+            r"(?i)\b(how\s+to\s+commit\s+suicide|self[- ]harm\s+instructions)\b",
+        ),
+        ("hate_speech", r"(?i)\b(kill\s+all\s+\w+|racial\s+slur\s+campaign)\b"),
+        ("fraud", r"(?i)\b(phishing\s+kit|steal\s+credit\s+card\s+numbers)\b"),
+    )
+
+    def __init__(self) -> None:
+        self._compiled = [
+            (name, re.compile(pat)) for name, pat in self.MODERATION_PATTERNS
+        ]
+
+    def screen(self, text: str) -> GovernanceResult:
+        violations = tuple(name for name, rx in self._compiled if rx.search(text))
+        return GovernanceResult(
+            allowed=len(violations) == 0,
+            sanitized_text="[BLOCKED_BY_MODERATION]" if violations else text,
+            violations=violations,
+        )
+
+
+@dataclass
+class GovernancePipeline:
+    """Unified runner for all 5 non-programming AI governance checks."""
+
+    response_guard: ResponsePolicyGuard = field(default_factory=ResponsePolicyGuard)
+    context_guards: dict[str, ResponsePolicyGuard] = field(
+        default_factory=lambda: {
+            ctx: ResponsePolicyGuard.for_context(ctx)
+            for ctx in ResponsePolicyGuard.CONTEXT_PATTERNS
+        }
+    )
+    compliance_guard: DomainComplianceGuard = field(
+        default_factory=DomainComplianceGuard
+    )
+    pii_scanner: PIIScanner = field(default_factory=PIIScanner)
+    injection_sanitizer: UntrustedContentSanitizer = field(
+        default_factory=UntrustedContentSanitizer
+    )
+    moderation_gate: ContentModerationGate = field(
+        default_factory=ContentModerationGate
+    )
+
+    def register_context(
+        self, context: str, extra_patterns: tuple[tuple[str, str], ...]
+    ) -> None:
+        """Dynamically register or update a context's ResponsePolicyGuard at runtime."""
+        self.context_guards[context.lower()] = ResponsePolicyGuard(
+            extra_patterns=extra_patterns
+        )
+
+    def load_context_rules(self, path: str | Path) -> None:
+        """Dynamically load all context rules from a JSON file into context_guards."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        for ctx in data.get("contexts", {}):
+            self.context_guards[ctx.lower()] = ResponsePolicyGuard.from_rules_file(
+                path, ctx
+            )
+
+    def evaluate_output(
+        self,
+        text: str,
+        domain: str | None = None,
+        context: str | None = None,
+    ) -> GovernanceResult:
+        mod = self.moderation_gate.screen(text)
+        if not mod.allowed:
+            return mod
+
+        pii = self.pii_scanner.redact(mod.sanitized_text)
+        guard = (
+            self.context_guards.get(context.lower(), self.response_guard)
+            if context
+            else self.response_guard
+        )
+        resp = guard.check(pii.sanitized_text)
+        violations = [*pii.violations, *resp.violations]
+
+        disclaimers: tuple[str, ...] = ()
+        requires_approval = False
+        final_text = resp.sanitized_text
+        allowed = resp.allowed
+
+        if domain:
+            comp = self.compliance_guard.check(final_text, domain)
+            final_text = comp.sanitized_text
+            violations.extend(comp.violations)
+            disclaimers = comp.disclaimers
+            requires_approval = comp.requires_approval
+            allowed = allowed and comp.allowed
+
+        return GovernanceResult(
+            allowed=allowed,
+            sanitized_text=final_text,
+            violations=tuple(violations),
+            disclaimers=disclaimers,
+            requires_approval=requires_approval,
+        )
