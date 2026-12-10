@@ -24,6 +24,11 @@ class AuditEvent:
     details: Dict[str, Any] = field(default_factory=dict)
     prev_hash: str = ""
     event_hash: str = ""
+    policy_hash: str = ""
+    principal_id: str = ""
+    args_sha256: str = ""
+    trace_id: str = ""
+    span_id: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -62,6 +67,12 @@ class AuditLogger:
         action: str,
         outcome: str,
         details: Optional[Dict[str, Any]] = None,
+        *,
+        policy_hash: str = "",
+        principal_id: str = "",
+        args_sha256: str = "",
+        trace_id: str = "",
+        span_id: str = "",
     ) -> AuditEvent:
         """Record an audit event and append it to memory and optional JSONL sink."""
         with self._lock:
@@ -87,6 +98,11 @@ class AuditLogger:
                 details=safe_details,
                 prev_hash=self._last_hash,
                 event_hash=event_hash,
+                policy_hash=policy_hash,
+                principal_id=principal_id,
+                args_sha256=args_sha256,
+                trace_id=trace_id,
+                span_id=span_id,
             )
             self._last_hash = event_hash
             self._events.append(event)
@@ -127,3 +143,29 @@ class AuditLogger:
                     return False
                 expected_prev = ev.event_hash
             return True
+
+    def verify_file(self, log_path: Optional[Path] = None) -> bool:
+        """Verify the full cryptographic hash chain of a JSONL audit log on disk."""
+        target = Path(log_path) if log_path is not None else self.log_path
+        if target is None or not target.exists():
+            return True
+        expected_prev = "GENESIS"
+        for raw_line in target.read_text(encoding="utf-8").splitlines():
+            if not raw_line.strip():
+                continue
+            row = json.loads(raw_line)
+            if row.get("prev_hash") != expected_prev:
+                return False
+            payload = {
+                "timestamp": row["timestamp"],
+                "event_type": row["event_type"],
+                "actor": row["actor"],
+                "resource": row["resource"],
+                "action": row["action"],
+                "outcome": row["outcome"],
+                "details": row.get("details", {}),
+            }
+            if self._compute_hash(payload, row["prev_hash"]) != row.get("event_hash"):
+                return False
+            expected_prev = row["event_hash"]
+        return True

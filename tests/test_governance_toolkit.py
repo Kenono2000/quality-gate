@@ -73,3 +73,24 @@ def test_audit_logger_resumes_hash_chain_across_restarts(tmp_path: Path) -> None
     second = AuditLogger(log_path=log_file)
     ev2 = second.record("rbac.check", "bob", "doc:2", "read", "allow")
     assert ev2.prev_hash == ev1.event_hash
+    assert second.verify_file() is True
+
+    # Tampering with disk JSONL must fail verify_file()
+    tampered = log_file.read_text(encoding="utf-8").replace('"allow"', '"deny"', 1)
+    log_file.write_text(tampered, encoding="utf-8")
+    assert second.verify_file() is False
+
+
+def test_role_policy_require_approval_and_args_pinning() -> None:
+    policy = RolePolicy(known_roles=["engineer"], deny_by_default=True)
+    decision = policy.evaluate(
+        user_roles=["engineer"],
+        required_roles=["engineer"],
+        require_approval=True,
+        args_payload='{"action":"drop_table"}',
+        required_approvers=2,
+    )
+    assert decision.allowed is False
+    assert decision.require_approval is True
+    assert decision.required_approvers == 2
+    assert len(decision.args_sha256) == 64

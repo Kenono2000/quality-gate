@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from typing import Iterable, Optional, Sequence
 
@@ -14,6 +15,9 @@ class AccessDecision:
     granted_roles: tuple[str, ...]
     missing_roles: tuple[str, ...]
     reason: str
+    require_approval: bool = False
+    args_sha256: str = ""
+    required_approvers: int = 1
 
 
 class RolePolicy:
@@ -47,11 +51,20 @@ class RolePolicy:
             cleaned.append(role)
         return tuple(cleaned)
 
+    @staticmethod
+    def hash_args(args_payload: str) -> str:
+        """Compute deterministic SHA-256 digest for argument-bound HITL approval."""
+        return hashlib.sha256(args_payload.encode("utf-8")).hexdigest()
+
     def evaluate(
         self,
         user_roles: Optional[Iterable[str]],
         required_roles: Sequence[str],
         require_all: bool = False,
+        *,
+        require_approval: bool = False,
+        args_payload: Optional[str] = None,
+        required_approvers: int = 1,
     ) -> AccessDecision:
         """Evaluate whether `user_roles` satisfies `required_roles`."""
         granted = self.sanitize_roles(user_roles)
@@ -83,11 +96,25 @@ class RolePolicy:
             allowed = any(r in granted_set for r in required)
 
         if allowed:
+            args_digest = (
+                self.hash_args(args_payload) if args_payload is not None else ""
+            )
+            if require_approval:
+                return AccessDecision(
+                    allowed=False,
+                    granted_roles=granted,
+                    missing_roles=missing if not require_all else (),
+                    reason="Approval required before execution.",
+                    require_approval=True,
+                    args_sha256=args_digest,
+                    required_approvers=max(1, required_approvers),
+                )
             return AccessDecision(
                 allowed=True,
                 granted_roles=granted,
                 missing_roles=missing if not require_all else (),
                 reason="Access granted.",
+                args_sha256=args_digest,
             )
 
         return AccessDecision(

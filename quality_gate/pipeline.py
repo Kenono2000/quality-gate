@@ -37,6 +37,7 @@ class QualityReport:
     blocking_count: int = 0
     warning_count: int = 0
     languages: List[str] = field(default_factory=list)
+    inline_suppressions_count: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -111,6 +112,8 @@ class QualityProofAttestation:
     passed: bool
     blocking_count: int
     warning_count: int
+    inline_suppressions_count: int = 0
+    policy_hash: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
@@ -177,8 +180,9 @@ class ScopeGuard:
         )
 
 
-def _check_universal(path: str, content: str) -> List[Finding]:
+def _check_universal(path: str, content: str) -> tuple[List[Finding], int]:
     findings: List[Finding] = []
+    suppressions = 0
     conflict_match = CONFLICT_RE.search(content)
     if conflict_match:
         line = content[: conflict_match.start()].count("\n") + 1
@@ -197,12 +201,13 @@ def _check_universal(path: str, content: str) -> List[Finding]:
         if match:
             line = content[: match.start()].count("\n") + 1
             if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
+                suppressions += 1
                 print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line} -> {msg}", file=sys.stderr)
                 continue
             finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
             findings.append(finding)
             print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}", file=sys.stderr)
-    return findings
+    return findings, suppressions
 
 
 def _check_python_ast(path: str, content: str) -> List[Finding]:
@@ -308,6 +313,7 @@ class QualityControlPipeline:
         langs_seen: set[str] = set()
         py_paths: List[str] = []
         dart_paths: List[str] = []
+        inline_suppressions = 0
 
         for path, content in files.items():
             print(f"[quality-gate] event=file_start path={path} lang={detect_language(path)}", file=sys.stderr)
@@ -318,7 +324,9 @@ class QualityControlPipeline:
             else:
                 print(f"[quality-gate] rule=SCOPE-001 event=pass path={path}", file=sys.stderr)
 
-            findings.extend(_check_universal(path, content))
+            uni_findings, uni_suppressions = _check_universal(path, content)
+            findings.extend(uni_findings)
+            inline_suppressions += uni_suppressions
             lang = detect_language(path)
             langs_seen.add(lang)
             print(f"[quality-gate] event=language path={path} lang={lang}", file=sys.stderr)
@@ -350,6 +358,7 @@ class QualityControlPipeline:
             blocking_count=blocking,
             warning_count=warning,
             languages=sorted(langs_seen),
+            inline_suppressions_count=inline_suppressions,
         )
 
 
@@ -366,4 +375,5 @@ def build_attestation(files: Dict[str, str], report: QualityReport) -> QualityPr
         passed=report.passed,
         blocking_count=report.blocking_count,
         warning_count=report.warning_count,
+        inline_suppressions_count=report.inline_suppressions_count,
     )
