@@ -46,6 +46,7 @@ class QualityReport:
             "passed": self.passed,
             "blocking_count": self.blocking_count,
             "warning_count": self.warning_count,
+            "inline_suppressions_count": self.inline_suppressions_count,
             "languages": self.languages,
             "findings": [
                 {
@@ -494,7 +495,12 @@ class QualityControlPipeline:
         )
 
 
-def build_attestation(files: Dict[str, str], report: QualityReport) -> QualityProofAttestation:
+def build_attestation(
+    files: Dict[str, str],
+    report: QualityReport,
+    *,
+    policy_hash: str = "",
+) -> QualityProofAttestation:
     hasher = hashlib.sha256()
     for path in sorted(files):
         hasher.update(path.encode("utf-8"))
@@ -508,4 +514,5 @@ def build_attestation(files: Dict[str, str], report: QualityReport) -> QualityPr
         blocking_count=report.blocking_count,
         warning_count=report.warning_count,
         inline_suppressions_count=report.inline_suppressions_count,
+        policy_hash=policy_hash,
     )

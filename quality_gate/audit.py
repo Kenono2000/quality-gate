@@ -3,12 +3,35 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
+import os
+import re
 import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
+_TRACEPARENT_RE = re.compile(r"^[0-9a-f]{2}-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$", re.IGNORECASE)
+
+
+def extract_otel_context(traceparent: Optional[str] = None) -> Tuple[str, str]:
+    """Return `(trace_id, span_id)` from W3C `traceparent` or active OpenTelemetry span."""
+    candidate = (traceparent if traceparent is not None else os.getenv("TRACEPARENT", "")).strip()
+    if candidate:
+        match = _TRACEPARENT_RE.match(candidate)
+        if match:
+            return match.group(1).lower(), match.group(2).lower()
+    try:
+        otel_trace = importlib.import_module("opentelemetry.trace")
+        span = otel_trace.get_current_span()
+        ctx = span.get_span_context() if span is not None else None
+        if ctx is not None and getattr(ctx, "is_valid", False):
+            return f"{ctx.trace_id:032x}", f"{ctx.span_id:016x}"
+    except ImportError:
+        return "", ""
+    return "", ""
 
 
 @dataclass(frozen=True)
@@ -51,6 +74,42 @@ class AuditLogger:
         self._lock = threading.Lock()
 
     @staticmethod
+    def _canonical_payload(
+        *,
+        timestamp: float,
+        event_type: str,
+        actor: str,
+        resource: str,
+        action: str,
+        outcome: str,
+        details: Dict[str, Any],
+        policy_hash: str = "",
+        principal_id: str = "",
+        args_sha256: str = "",
+        trace_id: str = "",
+        span_id: str = "",
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "timestamp": timestamp,
+            "event_type": event_type,
+            "actor": actor,
+            "resource": resource,
+            "action": action,
+            "outcome": outcome,
+            "details": details,
+        }
+        for key, val in (
+            ("policy_hash", policy_hash),
+            ("principal_id", principal_id),
+            ("args_sha256", args_sha256),
+            ("trace_id", trace_id),
+            ("span_id", span_id),
+        ):
+            if val:
+                payload[key] = val
+        return payload
+
+    @staticmethod
     def _compute_hash(payload: Dict[str, Any], prev_hash: str) -> str:
         canonical = json.dumps(
             {"payload": payload, "prev_hash": prev_hash},
@@ -78,15 +137,23 @@ class AuditLogger:
         with self._lock:
             ts = time.time()
             safe_details = dict(details) if details else {}
-            payload = {
-                "timestamp": ts,
-                "event_type": event_type,
-                "actor": actor or "anonymous",
-                "resource": resource,
-                "action": action,
-                "outcome": outcome,
-                "details": safe_details,
-            }
+            resolved_trace, resolved_span = trace_id, span_id
+            if not resolved_trace and not resolved_span:
+                resolved_trace, resolved_span = extract_otel_context()
+            payload = self._canonical_payload(
+                timestamp=ts,
+                event_type=event_type,
+                actor=actor or "anonymous",
+                resource=resource,
+                action=action,
+                outcome=outcome,
+                details=safe_details,
+                policy_hash=policy_hash,
+                principal_id=principal_id,
+                args_sha256=args_sha256,
+                trace_id=resolved_trace,
+                span_id=resolved_span,
+            )
             event_hash = self._compute_hash(payload, self._last_hash)
             event = AuditEvent(
                 timestamp=ts,
@@ -101,8 +168,8 @@ class AuditLogger:
                 policy_hash=policy_hash,
                 principal_id=principal_id,
                 args_sha256=args_sha256,
-                trace_id=trace_id,
-                span_id=span_id,
+                trace_id=resolved_trace,
+                span_id=resolved_span,
             )
             self._last_hash = event_hash
             self._events.append(event)
@@ -130,15 +197,20 @@ class AuditLogger:
             for ev in self._events:
                 if ev.prev_hash != expected_prev:
                     return False
-                payload = {
-                    "timestamp": ev.timestamp,
-                    "event_type": ev.event_type,
-                    "actor": ev.actor,
-                    "resource": ev.resource,
-                    "action": ev.action,
-                    "outcome": ev.outcome,
-                    "details": ev.details,
-                }
+                payload = self._canonical_payload(
+                    timestamp=ev.timestamp,
+                    event_type=ev.event_type,
+                    actor=ev.actor,
+                    resource=ev.resource,
+                    action=ev.action,
+                    outcome=ev.outcome,
+                    details=ev.details,
+                    policy_hash=ev.policy_hash,
+                    principal_id=ev.principal_id,
+                    args_sha256=ev.args_sha256,
+                    trace_id=ev.trace_id,
+                    span_id=ev.span_id,
+                )
                 if self._compute_hash(payload, ev.prev_hash) != ev.event_hash:
                     return False
                 expected_prev = ev.event_hash
@@ -156,15 +228,20 @@ class AuditLogger:
             row = json.loads(raw_line)
             if row.get("prev_hash") != expected_prev:
                 return False
-            payload = {
-                "timestamp": row["timestamp"],
-                "event_type": row["event_type"],
-                "actor": row["actor"],
-                "resource": row["resource"],
-                "action": row["action"],
-                "outcome": row["outcome"],
-                "details": row.get("details", {}),
-            }
+            payload = self._canonical_payload(
+                timestamp=row["timestamp"],
+                event_type=row["event_type"],
+                actor=row["actor"],
+                resource=row["resource"],
+                action=row["action"],
+                outcome=row["outcome"],
+                details=row.get("details", {}),
+                policy_hash=row.get("policy_hash", ""),
+                principal_id=row.get("principal_id", ""),
+                args_sha256=row.get("args_sha256", ""),
+                trace_id=row.get("trace_id", ""),
+                span_id=row.get("span_id", ""),
+            )
             if self._compute_hash(payload, row["prev_hash"]) != row.get("event_hash"):
                 return False
             expected_prev = row["event_hash"]

@@ -24,25 +24,26 @@ For local editable development:
 pip install -e ".[dev]"
 ```
 ### 3. CLI and CI Usage
-Run against staged files with proof attestation:
+Run against staged files with a pinned policy bundle and proof attestation:
 ```bash
-quality-gate --staged --prove .pytest_cache/quality_proof.json
+quality-gate --staged --policy policy.json --prove .pytest_cache/quality_proof.json
 ```
 Run in CI against a base branch and emit SARIF 2.1.0:
 ```bash
 quality-gate --diff-base origin/main --sarif results.sarif
 ```
 ## Implemented Modules
-- `quality_gate/pipeline.py`: `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, Ruff/Dart hooks, SARIF 2.1.0, and `QualityProofAttestation`.
-- `quality_gate/guardrails.py`: Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), and `StaticPolicyScanner` (AST + unsafe deserialization + secret checks).
-- `quality_gate/access_control.py`: `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization and evaluation.
-- `quality_gate/audit.py`: Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records with persistent chain resumption across restarts.
-- `quality_gate/cli.py`: `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--prove`, `--json`, and `--sarif`.
+- `quality_gate/pipeline.py`: `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`).
+- `quality_gate/guardrails.py`: Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization + secret checks), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect SSRF defense, workspace path jail, output secret redaction & Unicode tag/exfil neutralization).
+- `quality_gate/access_control.py`: `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), and TTL-bounded `ApprovalToken` verification (`args_sha256` pinning).
+- `quality_gate/audit.py`: Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`) with `extract_otel_context()` and persistent chain resumption across restarts.
+- `quality_gate/cli.py`: `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`.
 ## Enforced Rules and Guardrails
-- **AST Static Analysis:** Blocks unsafe dynamic execution (`exec`, `eval`, `__import__`) and unsafe deserialization.
-- **Secret and Conflict Checks:** Scans staged or diffed files for hardcoded credentials/secrets and unresolved merge conflict markers.
+- **AST Static Analysis:** Blocks unsafe dynamic execution (`exec`, `eval`, `__import__`) and unsafe deserialization (`pickle`, `dill`, `torch.load` without `weights_only=True`).
+- **Runtime Tool PEP & Policy-as-Code:** `RuntimeToolPEP` blocks bracketed/IPv4-mapped IPv6 and redirect-chain SSRF (`CVE-2026-148943`, `CVE-2026-77625`), enforces workspace path canonicalization, redacts leaked secrets/invisible Unicode tags in tool outputs (`CVE-2026-148142`), and validates `PolicyBundle` fail-closed (`CVE-2026-65955`) with `policy_hash` pinned into `QualityProofAttestation`.
+- **Secret and Conflict Checks:** Scans staged or diffed files (and diff hunks) for hardcoded credentials/secrets and unresolved merge conflict markers, tracking `inline_suppressions_count`.
 - **Multi-Language Lint and Scope:** Runs Ruff (Python) and Dart checks, enforcing `ScopeGuard` (`--allow-prefix`) path boundaries and verifiable `QualityProofAttestation` / SARIF 2.1.0 output.
-- **Fail-Closed RBAC and Audit:** Enforces `RolePolicy` (`deny_by_default=True`) role sanitization and emits SHA-256 hash-chained `AuditEvent` JSONL records.
+- **Fail-Closed RBAC, TTL-Bound HITL, and OTel Audit:** Enforces `RolePolicy` (`deny_by_default=True`), taint/impact-tier escalation, `args_sha256` + `expires_at` HITL verification (`CVE-2026-82400`), and SHA-256 hash-chained `AuditEvent` records correlated with W3C `TRACEPARENT` / OpenTelemetry spans.
 ## AI Agent Guardrail Design: Proxy / Broker / Docker Worker
 
 ### Architecture
@@ -130,14 +131,13 @@ Key flags:
 | Unrestricted shell | `shell=False` in broker; only `ALLOWED_COMMANDS` / subcommands are permitted |
 
 ## Planned AI Agent Guardrail Improvements
-
-1. **Runtime Tool PEP (`guardrails.py`):** Add pre/post tool-call enforcement normalizing paths/URLs (SSRF & traversal defense) and sanitizing untrusted outputs.
-2. **Policy-as-Code (`guardrails.py`, `pipeline.py`):** Externalize rules into a versioned YAML/JSON policy bundle, pin `policy_hash` into `QualityProofAttestation`, and surface `inline_suppressions_count`.
-3. **Impact-Tiered RBAC & Argument-Bound HITL (`access_control.py`):** Extend `AccessDecision` with `REQUIRE_APPROVAL`, provenance/taint escalation, and `args_sha256` pinning with fail-closed timeout.
-4. **OTel Correlation (`audit.py`):** Record `policy_hash` and `trace_id`/`span_id` per `AuditEvent`.
-5. **Egress Proxy & Secret Obfuscation (`proxy.py`):** `aiohttp` egress/reverse proxy enforcing a domain allowlist (`ALLOWED_HOSTS`), SSRF/private/loopback/cloud-metadata IP blocking, and real-API-key ↔ dummy-token swap so the sandboxed agent never sees host secrets.
-6. **Third-Party CLI Proxy (`guardrail_addon.py`):** mitmproxy addon handling HTTPS `CONNECT` tunnels for Codex / Gemini CLI / Copilot without modifying the CLI, injecting `HTTP_PROXY`/`HTTPS_PROXY`/`NODE_EXTRA_CA_CERTS`/`SSL_CERT_FILE`.
-7. **Sandbox Runtime (Docker / bubblewrap / AppContainer):** Launch scripts running the agent with `--network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges` (Docker/Podman) or `bubblewrap` (Linux), and AppContainer + Job Objects (Windows); bind-mount only `/workspace` plus `/run/guardrail` for the broker socket.
-8. **OS/Tool Broker (`broker.py`):** `shell=False` command/subcommand allowlist (`ALLOWED_COMMANDS`), path canonicalization jail (`Path.resolve().is_relative_to(WORKSPACE_ROOT)`), scrubbed `env`, and strict per-command timeouts for custom agents.
-9. **MCP Broker Mode:** Expose `broker.py` guarded tools as an MCP server for third-party CLIs, disabling their unrestricted built-in shell tools.
-10. **Env-Scrubbing Wrapper & Startup Flow:** `env -i` launch exposing only `PATH`, `HOME`, proxy vars, and dummy tokens (never `~/.ssh`, `~/.aws`, or host `.env`); ordered startup of egress proxy → OS/tool broker → sandboxed agent pointing `OPENAI_BASE_URL`/`HTTPS_PROXY`/`TOOL_BROKER_URL` at the proxy/broker.
+1. **Runtime Tool PEP (`guardrails.py` — Implemented):** `RuntimeToolPEP` pre/post tool-call enforcement normalizing URLs/redirects/bracketed IPv6 (`CVE-2026-148943`, `CVE-2026-77625`), enforcing workspace path jails, and sanitizing untrusted outputs (`CVE-2026-148142`).
+2. **Policy-as-Code (`guardrails.py`, `pipeline.py`, `cli.py` — Implemented):** `PolicyBundle` fail-closed JSON policy validation (`CVE-2026-65955`), `--policy` CLI loading, `policy_hash` pinning in `QualityProofAttestation`, and `inline_suppressions_count` reporting.
+3. **Impact-Tiered RBAC & Argument-Bound HITL (`access_control.py` — Implemented):** `AccessDecision` impact-tier/taint escalation (`REQUIRE_APPROVAL`), `args_sha256` pinning, and fail-closed `ApprovalToken` TTL verification (`CVE-2026-82400`).
+4. **OTel Correlation (`audit.py` — Implemented):** `AuditEvent` records `policy_hash`, `principal_id`, `args_sha256`, and auto-extracted W3C `trace_id`/`span_id` inside the tamper-evident SHA-256 hash chain.
+5. **Egress Proxy & Secret Obfuscation (`proxy.py` — Planned):** `aiohttp` egress/reverse proxy enforcing a domain allowlist (`ALLOWED_HOSTS`), SSRF/private/loopback/cloud-metadata IP blocking, and real-API-key ↔ dummy-token swap so the sandboxed agent never sees host secrets.
+6. **Third-Party CLI Proxy (`guardrail_addon.py` — Planned):** mitmproxy addon handling HTTPS `CONNECT` tunnels for Codex / Gemini CLI / Copilot without modifying the CLI, injecting `HTTP_PROXY`/`HTTPS_PROXY`/`NODE_EXTRA_CA_CERTS`/`SSL_CERT_FILE`.
+7. **Sandbox Runtime (Docker / bubblewrap / AppContainer — Planned):** Launch scripts running the agent with `--network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges` (Docker/Podman) or `bubblewrap` (Linux), and AppContainer + Job Objects (Windows); bind-mount only `/workspace` plus `/run/guardrail` for the broker socket.
+8. **OS/Tool Broker (`broker.py` — Planned):** `shell=False` command/subcommand allowlist (`ALLOWED_COMMANDS`), path canonicalization jail (`Path.resolve().is_relative_to(WORKSPACE_ROOT)`), scrubbed `env`, and strict per-command timeouts for custom agents.
+9. **MCP Broker Mode (Planned):** Expose `broker.py` guarded tools as an MCP server for third-party CLIs, disabling their unrestricted built-in shell tools.
+10. **Env-Scrubbing Wrapper & Startup Flow (Planned):** `env -i` launch exposing only `PATH`, `HOME`, proxy vars, and dummy tokens (never `~/.ssh`, `~/.aws`, or host `.env`); ordered startup of egress proxy → OS/tool broker → sandboxed agent pointing `OPENAI_BASE_URL`/`HTTPS_PROXY`/`TOOL_BROKER_URL` at the proxy/broker.

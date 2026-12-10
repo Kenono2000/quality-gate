@@ -1,9 +1,11 @@
 """Centralized multi-language pre-commit and CI quality gate."""
 
-from quality_gate.access_control import AccessDecision, RolePolicy
-from quality_gate.audit import AuditEvent, AuditLogger
+from quality_gate.access_control import AccessDecision, ApprovalToken, RolePolicy
+from quality_gate.audit import AuditEvent, AuditLogger, extract_otel_context
 from quality_gate.guardrails import (
     GuardrailResult,
+    PolicyBundle,
+    RuntimeToolPEP,
     SlidingWindowRateLimiter,
     StaticPolicyScanner,
     TokenCircuitBreaker,
@@ -13,21 +15,29 @@ from quality_gate.pipeline import (
     QualityControlPipeline,
     QualityProofAttestation,
     QualityReport,
+    ScopeGuard,
     Severity,
+    build_attestation,
 )
 
 __all__ = [
     "AccessDecision",
+    "ApprovalToken",
     "AuditEvent",
     "AuditLogger",
     "Finding",
     "GuardrailResult",
+    "PolicyBundle",
     "QualityControlPipeline",
     "QualityProofAttestation",
     "QualityReport",
     "RolePolicy",
+    "RuntimeToolPEP",
+    "ScopeGuard",
     "Severity",
     "SlidingWindowRateLimiter",
     "StaticPolicyScanner",
     "TokenCircuitBreaker",
+    "build_attestation",
+    "extract_otel_context",
 ]

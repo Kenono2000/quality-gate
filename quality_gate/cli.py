@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List
 
+from quality_gate.guardrails import PolicyBundle
 from quality_gate.pipeline import (
     QualityControlPipeline,
     ScopeGuard,
@@ -113,9 +114,14 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--allow-prefix", action="append", default=[], help="Restrict edits to allowed path prefixes.")
     parser.add_argument("--no-ruff", action="store_true", help="Skip Ruff checks for Python files.")
     parser.add_argument("--prove", default=None, help="Write verifiable QualityProofAttestation JSON to this path.")
+    parser.add_argument("--policy", default=None, help="Path to a JSON PolicyBundle file to pin policy_hash.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
     parser.add_argument("--sarif", action="store_true", help="Emit SARIF 2.1.0 JSON report.")
     args = parser.parse_args(argv)
+
+    policy_hash = ""
+    if args.policy:
+        policy_hash = PolicyBundle.from_file(args.policy).policy_hash
 
     target_paths = list(args.paths)
     if args.staged or args.commit or args.diff_base:
@@ -144,7 +150,10 @@ def main(argv: List[str] | None = None) -> int:
     if args.prove:
         prove_path = Path(args.prove)
         prove_path.parent.mkdir(parents=True, exist_ok=True)
-        prove_path.write_text(build_attestation(files, report).to_json(), encoding="utf-8")
+        prove_path.write_text(
+            build_attestation(files, report, policy_hash=policy_hash).to_json(),
+            encoding="utf-8",
+        )
 
     if args.sarif:
         print(json.dumps(report.to_sarif(), indent=2))
