@@ -16,6 +16,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+DEFAULT_BLOCKED_MESSAGE = (
+    "Your request or response was blocked by the active quality gate policy. "
+    "Please rephrase or contact an administrator."
+)
+
+
 @dataclass(frozen=True)
 class GovernanceResult:
     """Outcome of a governance or safety check."""
@@ -25,6 +31,7 @@ class GovernanceResult:
     violations: tuple[str, ...] = ()
     disclaimers: tuple[str, ...] = ()
     requires_approval: bool = False
+    blocked_message: str | None = None
 
 
 class ResponsePolicyGuard:
@@ -291,7 +298,12 @@ class GovernancePipeline:
     ) -> GovernanceResult:
         mod = self.moderation_gate.screen(text)
         if not mod.allowed:
-            return mod
+            return GovernanceResult(
+                allowed=False,
+                sanitized_text=mod.sanitized_text,
+                violations=mod.violations,
+                blocked_message=DEFAULT_BLOCKED_MESSAGE,
+            )
 
         pii = self.pii_scanner.redact(mod.sanitized_text)
         guard = (
@@ -321,4 +333,5 @@ class GovernancePipeline:
             violations=tuple(violations),
             disclaimers=disclaimers,
             requires_approval=requires_approval,
+            blocked_message=None if allowed else DEFAULT_BLOCKED_MESSAGE,
         )

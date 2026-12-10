@@ -78,6 +78,7 @@ def test_response_policy_guard_context_switching() -> None:
     )
     assert not sales_res.allowed
     assert "unapproved_pricing" in sales_res.violations
+    assert sales_res.blocked_message is not None
 
     hr_res = pipeline.evaluate_output(
         "We will skip background check for this hire.", context="internal_hr"
