@@ -7,6 +7,11 @@
           {
             "type": "command",
             "command": "uv run --with ruff python -m ruff check --select E,W,F,I,B,S ."
+          },
+          {
+            "type": "command",
+            "command": "uv run --with pytest python -m pytest tests/test_api_auth_template.py -q",
+            "matcher": "api/auth_deps.py|api/main.py|api/routers/items.py|tests/test_api_auth_template.py"
           }
         ]
       }
