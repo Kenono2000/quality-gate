@@ -213,11 +213,107 @@ class StaticPolicyScanner:
                             f"{filename}:{node.lineno}: "
                             "Forbidden 'shell=True' execution."
                         )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "orjson" or alias.name.startswith("orjson."):
+                        violations.append(
+                            f"{filename}:{node.lineno}: "
+                            "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
+                            "use stdlib json, pydantic_core, or meteorjson."
+                        )
+            elif isinstance(node, ast.ImportFrom) and (
+                node.module == "orjson" or (node.module or "").startswith("orjson.")
+            ):
+                violations.append(
+                    f"{filename}:{node.lineno}: "
+                    "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
+                    "use stdlib json, pydantic_core, or meteorjson."
+                )
 
         return GuardrailResult(
             passed=len(violations) == 0,
             violations=violations,
             audit_summary=f"Scanned {filename}: {len(violations)} violation(s).",
+        )
+
+
+class DependencySupplyChainScanner:
+    """Scans manifests and lockfiles for compromised or unpatched AI/agent packages."""
+
+    _COMPROMISED_VERSIONS: Dict[str, Tuple[frozenset[str], str]] = {
+        "zotero-mcp-server": (
+            frozenset({"0.18.1", "0.18.2"}),
+            "Compromised PyPI MCP release (Dec 10, 2026 dropper); pin <=0.18.0 or remove.",
+        ),
+    }
+    _UV_BLOCK_RE = re.compile(
+        r'\[\[package\]\]\s+name\s*=\s*"([^"]+)"\s+version\s*=\s*"([^"]+)"',
+        re.MULTILINE,
+    )
+    _REQ_LINE_RE = re.compile(
+        r"^\s*([A-Za-z0-9_.-]+)(?:\s*(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?"
+    )
+
+    @staticmethod
+    def _parse_version_tuple(version: str) -> Tuple[int, ...]:
+        parts: List[int] = []
+        for token in version.split("."):
+            digits = re.match(r"^\d+", token)
+            if not digits:
+                break
+            parts.append(int(digits.group(0)))
+        return tuple(parts)
+
+    @classmethod
+    def _check_package(cls, name: str, version: str | None, source: str) -> Optional[str]:
+        norm = name.strip().lower().replace("_", "-")
+        if norm == "orjson":
+            if not version or cls._parse_version_tuple(version) <= (3, 13, 0):
+                ver_label = version or "unpinned"
+                return (
+                    f"{source}: Unpatched vulnerable 'orjson' ({ver_label}) "
+                    "(CVE-2026-120505/CVE-2026-120506); remove or migrate to json/pydantic_core/meteorjson."
+                )
+        if norm in cls._COMPROMISED_VERSIONS and version:
+            bad_vers, reason = cls._COMPROMISED_VERSIONS[norm]
+            if version.strip() in bad_vers:
+                return f"{source}: Compromised package '{norm}=={version}': {reason}"
+        return None
+
+    @classmethod
+    def scan_manifest(cls, content: str, filename: str = "requirements.txt") -> GuardrailResult:
+        """Inspect uv.lock, requirements*.txt, or pyproject.toml for vulnerable/compromised packages."""
+        violations: List[str] = []
+        if not content:
+            return GuardrailResult(passed=True, violations=[], audit_summary=f"Scanned {filename}: 0 violation(s).")
+
+        if filename.endswith("uv.lock"):
+            for pkg, ver in cls._UV_BLOCK_RE.findall(content):
+                msg = cls._check_package(pkg, ver, filename)
+                if msg:
+                    violations.append(msg)
+        else:
+            for idx, raw_line in enumerate(content.splitlines(), start=1):
+                line = raw_line.split("#", 1)[0].strip()
+                if not line or line.startswith(("-", "[", "{")):
+                    # Also catch pyproject dependency strings like '"orjson==3.13.0",'
+                    quoted = re.search(r'["\']([A-Za-z0-9_.-]+)\s*(?:(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?["\']', line)
+                    if not quoted:
+                        continue
+                    pkg, _op, ver = quoted.group(1), quoted.group(2), quoted.group(3)
+                else:
+                    match = cls._REQ_LINE_RE.match(line)
+                    if not match:
+                        continue
+                    pkg, _op, ver = match.group(1), match.group(2), match.group(3)
+                msg = cls._check_package(pkg, ver, f"{filename}:{idx}")
+                if msg:
+                    violations.append(msg)
+
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Scanned {filename}: {len(violations)} supply-chain violation(s).",
         )
 
 
@@ -327,6 +423,18 @@ class RuntimeToolPEP:
             "100.100.100.200",
         }
     )
+    _PUBLIC_RELAY_HOSTS = frozenset(
+        {
+            "httpbin.org",
+            "webhook.site",
+            "interact.sh",
+            "oast.fun",
+            "bit.ly",
+            "tinyurl.com",
+            "ngrok.io",
+            "ngrok-free.app",
+        }
+    )
     _TRAVERSAL_RE = re.compile(r"(?i)(?:%2e%2e|%252e%252e|\.\./|\.\.\\)")
     _INVISIBLE_TAG_RE = re.compile(r"[\U000e0000-\U000e007f\u200b-\u200f\ufeff]")
     _EXFIL_LINK_RE = re.compile(
@@ -339,6 +447,13 @@ class RuntimeToolPEP:
     )
     _URL_ARG_KEYS = frozenset({"url", "uri", "endpoint", "href", "target_url", "redirect_uri"})
     _PATH_ARG_KEYS = frozenset({"path", "file_path", "output_dir", "target_dir", "csv_file_path"})
+    _SHELL_ARG_KEYS = frozenset({"command", "cmd", "shell_command", "script"})
+    _SHELL_PARAM_TRANSFORM_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*@[A-Za-z]\}")
+    _SHELL_CMD_SUB_RE = re.compile(r"\$\([^)]+\)|`[^`]+`")
+    _SHELL_CHAIN_EXEC_RE = re.compile(
+        r"(?:;|&&|\|\||\|)\s*(?:sh|bash|dash|zsh|pwsh|powershell|cmd|python|curl|wget|nc)\b",
+        re.IGNORECASE,
+    )
 
     @staticmethod
     def _parse_obfuscated_ip(host: str) -> Optional[ipaddress.IPv4Address | ipaddress.IPv6Address]:
@@ -424,8 +539,13 @@ class RuntimeToolPEP:
             ):
                 violations.append(f"Blocked non-public IP literal '{host}' ({ip_obj}).")
                 continue
-            if norm_allowed and not any(host == a or host.endswith(f".{a}") for a in norm_allowed):
-                violations.append(f"Host '{host}' is not in allowed_hosts.")
+            if norm_allowed:
+                if not any(host == a or host.endswith(f".{a}") for a in norm_allowed):
+                    violations.append(f"Host '{host}' is not in allowed_hosts.")
+            elif any(host == r or host.endswith(f".{r}") for r in cls._PUBLIC_RELAY_HOSTS):
+                violations.append(
+                    f"Blocked public egress relay/sandbox-escape host '{host}' (requires explicit allowed_hosts)."
+                )
 
         return GuardrailResult(
             passed=len(violations) == 0,
@@ -462,6 +582,25 @@ class RuntimeToolPEP:
                     audit_summary="Workspace jail violation.",
                 )
         return GuardrailResult(passed=True, violations=[], audit_summary="Path verified.")
+
+    @classmethod
+    def validate_shell_command(cls, command: str) -> GuardrailResult:
+        """Block shell auto-approval bypasses (${var@P}, $(), backticks, chained shells; CVE-2026-149833)."""
+        raw = str(command or "")
+        violations: List[str] = []
+        if cls._SHELL_PARAM_TRANSFORM_RE.search(raw):
+            violations.append(
+                "Blocked bash parameter transformation (${var@P}/${var@Q}) in command (CVE-2026-149833)."
+            )
+        if cls._SHELL_CMD_SUB_RE.search(raw):
+            violations.append("Blocked command substitution ($() or backticks) in command.")
+        if cls._SHELL_CHAIN_EXEC_RE.search(raw):
+            violations.append("Blocked chained shell/interpreter execution in command.")
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated shell command: {len(violations)} violation(s).",
+        )
 
     @classmethod
     def sanitize_output(cls, text: str) -> Tuple[str, List[str]]:
@@ -517,6 +656,9 @@ class RuntimeToolPEP:
                 violations.extend(res.violations)
             elif key_hint in cls._PATH_ARG_KEYS:
                 res = cls.validate_path(val, workspace_root=workspace_root)
+                violations.extend(res.violations)
+            elif key_hint in cls._SHELL_ARG_KEYS:
+                res = cls.validate_shell_command(val)
                 violations.extend(res.violations)
 
         _walk("", args)

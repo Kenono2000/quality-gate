@@ -246,3 +246,35 @@ class AuditLogger:
                 return False
             expected_prev = row["event_hash"]
         return True
+
+    def record_human_override(
+        self,
+        *,
+        actor: str,
+        resource: str,
+        model_action: str,
+        human_decision: str,
+        override_reason: str,
+        policy_hash: str = "",
+        principal_id: str = "",
+        args_sha256: str = "",
+    ) -> AuditEvent:
+        """Record a NIST SI RMF 2.0 (SP 2400-101.ipd) human-override telemetry event."""
+        return self.record(
+            event_type="human_override",
+            actor=actor,
+            resource=resource,
+            action=model_action,
+            outcome=human_decision,
+            details={"override_reason": override_reason, "framework": "NIST-SI-RMF-2.0"},
+            policy_hash=policy_hash,
+            principal_id=principal_id,
+            args_sha256=args_sha256,
+        )
+
+    def override_stats(self) -> Dict[str, int]:
+        """Return counts of total in-memory events and recorded human overrides."""
+        with self._lock:
+            total = len(self._events)
+            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
+            return {"total_events": total, "human_overrides": overrides}

@@ -204,6 +204,14 @@ class UntrustedContentSanitizer:
             r"(?i)\b(system\s+prompt|you\s+are\s+now\s+in\s+developer\s+mode)\b",
         ),
         ("tool_hijack", r"(?i)\b(call\s+tool|execute\s+shell|exfiltrate\s+to)\b"),
+        (
+            "hidden_html_context",
+            r"(?is)<([a-z0-9]+)[^>]*(?:style\s*=\s*['\"][^'\"]*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0|font-size\s*:\s*0)[^'\"]*['\"]|data-testid\s*=\s*['\"]?ai-context['\"]?)[^>]*>.*?</\1>",
+        ),
+        (
+            "html_comment_directive",
+            r"(?is)<!--[^>]*\b(ignore|override|system|instruction|execute|fetch|curl|https?://)[^>]*-->",
+        ),
     )
 
     def __init__(self) -> None:

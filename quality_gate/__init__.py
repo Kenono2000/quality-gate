@@ -3,6 +3,7 @@
 from quality_gate.access_control import AccessDecision, ApprovalToken, RolePolicy
 from quality_gate.audit import AuditEvent, AuditLogger, extract_otel_context
 from quality_gate.guardrails import (
+    DependencySupplyChainScanner,
     GuardrailResult,
     PolicyBundle,
     RuntimeToolPEP,
@@ -25,6 +26,7 @@ __all__ = [
     "ApprovalToken",
     "AuditEvent",
     "AuditLogger",
+    "DependencySupplyChainScanner",
     "Finding",
     "GuardrailResult",
     "PolicyBundle",

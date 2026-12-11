@@ -2,9 +2,9 @@
 [Back to README](../../README.md)
 ## 1. Implemented Modules
 - `quality_gate/pipeline.py`: `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`).
-- `quality_gate/guardrails.py`: Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization + secret checks), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect SSRF defense, workspace path jail, output secret redaction & Unicode tag/exfil neutralization).
+- `quality_gate/guardrails.py`: Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization + `orjson` block + secret checks), `DependencySupplyChainScanner` (`uv.lock`/`requirements*.txt`/`pyproject.toml` scan for `orjson<=3.13.0` and `zotero-mcp-server` `0.18.1`/`0.18.2`), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect/public-relay SSRF defense, shell `${var@P}`/chaining guard, workspace path jail, output secret redaction & Unicode tag/exfil neutralization).
 - `quality_gate/access_control.py`: `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), and TTL-bounded `ApprovalToken` verification (`args_sha256` pinning).
-- `quality_gate/audit.py`: Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`) with `extract_otel_context()` and persistent chain resumption across restarts.
+- `quality_gate/audit.py`: Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` (`NIST SP 2400-101.ipd`), `extract_otel_context()`, and persistent chain resumption across restarts.
 - `quality_gate/cli.py`: `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`.
 - `quality_gate/governance.py`: Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`).
 - `policies/medical_legal_rules.json` and `policies/<context>.json` (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`): Standard JSON rule bundles per context (blocked patterns, required disclaimers, PII redaction, and HITL escalation).
@@ -34,7 +34,9 @@ Enforces `RolePolicy` (`deny_by_default=True`), taint/impact-tier escalation, `a
 | **Response Policy** | Context Presets | `customer_support` (SLA waivers/cash refunds), `sales_marketing` (`$0` pricing/competitor attacks), `internal_hr` (skipping background checks/guaranteed bonuses) |
 | **Regulated** | `DomainComplianceGuard` & JSON | `medical` (`diagnostic_claim`, `medication_discontinuation`, `dosage_prescription`), `legal` (`legal_counsel_claim`, `litigation_outcome_guarantee`, `contract_execution_directive`), `financial` (`investment_guarantee`) |
 | **Privacy (DLP)** | `PIIScanner` | `ssn`, `credit_card`, `email`, `phone`, `mrn` |
-| **Prompt Injection** | `UntrustedContentSanitizer` | `ignore_instructions`, `system_override`, `tool_hijack` |
+| **Prompt Injection** | `UntrustedContentSanitizer` | `ignore_instructions`, `system_override`, `tool_hijack`, `hidden_html_context`, `html_comment_directive` |
+| **Supply Chain** | `DependencySupplyChainScanner` | Unpatched `orjson<=3.13.0` (`CVE-2026-120505`/`120506`) & compromised `zotero-mcp-server` `0.18.1`/`0.18.2` |
+| **Shell & Egress** | `RuntimeToolPEP` | Shell `${var@P}`/`$()`/chaining (`CVE-2026-149833`) & unallowlisted public egress relays |
 | **Trust & Safety** | `ContentModerationGate` | `self_harm`, `hate_speech`, `fraud` |
 ### Rule Details
 - **Static & Commit-Time (`pipeline.py`, `guardrails.py`):** Diff-hunk scoping (`git diff -U0`); AST blocks `exec`/`eval`/`__import__` and `pickle`/`dill`/`torch.load` without `weights_only=True`; secret/conflict scan skips files >512 KB and `.min.js`/`.lock`/`.map`/media; `ScopeGuard` (`--allow-prefix`) + concurrent Ruff/Dart.

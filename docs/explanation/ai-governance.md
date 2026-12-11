@@ -24,7 +24,7 @@ docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-
 - **Customer Support (`ResponsePolicyGuard`):** Blocks baseline (`unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount`) and context-specific promises (`customer_support`, `sales_marketing`, `internal_hr`).
 - **Regulated Domains (`DomainComplianceGuard`):** Enforces `healthcare`, `legal`, and `financial` rules with mandatory disclaimers and HITL escalation.
 - **Enterprise Data & PII (`PIIScanner`):** Redacts SSNs, credit cards, emails, phone numbers, and MRNs.
-- **Autonomous Agents (`UntrustedContentSanitizer`):** Quarantines indirect prompt-injection patterns from untrusted external content.
+- **Autonomous Agents (`UntrustedContentSanitizer`):** Quarantines indirect prompt-injection patterns, hidden HTML `display:none`/`data-testid="ai-context"` blocks, and directive-bearing HTML comments from untrusted external content.
 - **Trust & Safety (`ContentModerationGate`):** Screens inputs/outputs for self-harm, hate speech, and fraud.
 ### Dynamic Context Registration (Code, JSON, API, UI, MCP)
 ```python
