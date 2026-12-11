@@ -15,7 +15,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
 DEFAULT_BLOCKED_MESSAGE = (
     "Your request or response was blocked by the active quality gate policy. "
     "Please rephrase or contact an administrator."

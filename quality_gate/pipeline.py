@@ -13,9 +13,9 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
-from os import cpu_count as os_cpu_count
 
 
 class Severity(str, Enum):
