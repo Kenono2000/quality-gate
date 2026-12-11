@@ -13,7 +13,7 @@ quality-gate --staged --policy policy.json --prove .pytest_cache/quality_proof.j
 ```bash
 quality-gate --diff-base origin/main --sarif results.sarif
 ```
-## Documentation Guide (Diátaxis)
+## Documentation Guide
 - **[How-To: Setup, CI, and Performance](docs/how-to/setup-and-ci.md)**: Pre-commit hook, local/CI installation, Antigravity agent plugin wiring, and commit-time diff-hunk optimizations.
 - **[Reference: Modules, Guardrails, and Rules](docs/reference/rules-and-modules.md)**: Implemented modules (`pipeline.py`, `guardrails.py`, `access_control.py`, `audit.py`, `governance.py`), AST/PEP/RBAC/PII rules, and policy schemas.
 - **[Explanation: AI Agent Guardrails and Governance](docs/explanation/ai-governance.md)**: Docker/broker/proxy sandbox design, planned improvements, runtime context switching, and the reusable `python-standards` plugin.
