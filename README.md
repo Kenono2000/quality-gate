@@ -18,11 +18,11 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
 All setup steps below are **optional and modular**—adopt any subset:
 | Step | What it is | When it runs |
 | :--- | :--- | :--- |
-| **1.a Pre-Commit Hook** | Auto-run on `git commit` (`.pre-commit-config.yaml`) | On `git commit` (`pre-commit` handles install; no **1.b** needed) |
-| **1.b Local or CI Installation** | Install the tool (`pip install ...`) | Setup step if running `quality-gate` manually, in CI, or importing in Python |
-| **1.c CLI and CI Usage** | Run the tool (`quality-gate ...`) | On demand in terminal or in CI/PRs (requires **1.b**) |
-| **1.d Antigravity Agent Plugin** | AI coding guardrails (`.agents/plugins.json`) | While coding with the AI agent (rules, templates, `PostToolUse` Ruff hook) |
-### Pre-Commit Hook
+| **3.a Pre-Commit Hook** | Auto-run on `git commit` (`.pre-commit-config.yaml`) | On `git commit` (`pre-commit` handles install; no **3.b** needed) |
+| **3.b Local or CI Installation** | Install the tool (`pip install ...`) | Setup step if running `quality-gate` manually, in CI, or importing in Python |
+| **3.c CLI and CI Usage** | Run the tool (`quality-gate ...`) | On demand in terminal or in CI/PRs (requires **3.b**) |
+| **3.d Antigravity Agent Plugin** | AI coding guardrails (`.agents/plugins.json`) | While coding with the AI agent (rules, templates, `PostToolUse` Ruff hook) |
+### 3.a Pre-Commit Hook
 Add `quality-gate` to `.pre-commit-config.yaml` in your target repository:
 ```yaml
 repos:
@@ -35,7 +35,7 @@ Install the hook:
 ```bash
 pre-commit install
 ```
-### Local or CI Installation
+### 3.b Local or CI Installation
 Requires Python `>=3.10`. Install with optional Python linting (`ruff>=0.4.0`):
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"
@@ -44,7 +44,7 @@ For local editable development:
 ```bash
 pip install -e ".[dev]"
 ```
-### CLI and CI Usage
+### 3.c CLI and CI Usage
 Run against staged files with a pinned policy bundle and proof attestation:
 ```bash
 quality-gate --staged --policy policy.json --prove .pytest_cache/quality_proof.json
@@ -53,7 +53,7 @@ Run in CI against a base branch and emit SARIF 2.1.0:
 ```bash
 quality-gate --diff-base origin/main --sarif results.sarif
 ```
-### Antigravity Agent Plugin
+### 3.d Antigravity Agent Plugin
 To enable the `python-standards` bundle—which automatically loads all **rules** (`rules/AGENTS.md`), **skills/templates** (`skills/`), and **lifecycle hooks** (`hooks.json`)—add `.agents/plugins.json` to your target repository:
 ```json
 {
@@ -73,7 +73,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Parallel execution** | Per-file checks (scope guard, secret/conflict regex, Python AST, JS `eval`) run in a process pool (bypassing the GIL) for large/many-file batches, or a thread pool for small batches. Ruff (Python) and Dart subprocesses launch concurrently with the per-file checks instead of waiting for them to finish. |
 | **Reduced logging** | Per-file "pass" log lines were removed; only findings and a summary counter are emitted. |
 ## 5. Modules and Rules
-### Implemented Modules
+### 5.a Implemented Modules
 | Module / Path | Purpose |
 | :--- | :--- |
 | `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
@@ -83,7 +83,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`. |
 | `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`). |
 | `policies/medical_legal_rules.json` and `policies/<context>.json` | Standard JSON rule bundles per context (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`) covering blocked patterns, required disclaimers, PII redaction, and HITL escalation. |
-### Enforced Rules and Guardrails
+### 5.b Enforced Rules and Guardrails
 | Guardrail | Enforcement |
 | :--- | :--- |
 | **AST Static Analysis** | Blocks unsafe dynamic execution (`exec`, `eval`, `__import__`) and unsafe deserialization (`pickle`, `dill`, `torch.load` without `weights_only=True`). |
@@ -91,7 +91,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Secret and Conflict Checks** | Scans staged or diffed files (and diff hunks) for hardcoded credentials/secrets and unresolved merge conflict markers, tracking `inline_suppressions_count`. |
 | **Multi-Language Lint and Scope** | Runs Ruff (Python) and Dart checks, enforcing `ScopeGuard` (`--allow-prefix`) path boundaries and verifiable `QualityProofAttestation` / SARIF 2.1.0 output. |
 | **Fail-Closed RBAC, TTL-Bound HITL, and OTel Audit** | Enforces `RolePolicy` (`deny_by_default=True`), taint/impact-tier escalation, `args_sha256` + `expires_at` HITL verification (`CVE-2026-82400`), and SHA-256 hash-chained `AuditEvent` records correlated with W3C `TRACEPARENT` / OpenTelemetry spans. |
-### Complete Quality Gate Rules Reference
+### 5.c Complete Quality Gate Rules Reference
 | Category | Rule / Check | What Is Restricted |
 |---|---|---|
 | **AST & Code** | Unsafe Execution | `exec`, `eval`, `__import__` (Python) and `eval` (JS) |
@@ -110,7 +110,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Supply Chain** | `DependencySupplyChainScanner` | Unpatched `orjson<=3.13.0` (`CVE-2026-120505`/`120506`) & compromised `zotero-mcp-server` `0.18.1`/`0.18.2` |
 | **Shell & Egress** | `RuntimeToolPEP` | Shell `${var@P}`/`$()`/chaining (`CVE-2026-149833`) & unallowlisted public egress relays |
 | **Trust & Safety** | `ContentModerationGate` | `self_harm`, `hate_speech`, `fraud` |
-### Rule Details
+### 5.d Rule Details
 | Category | Module(s) | Details |
 | :--- | :--- | :--- |
 | **Static & Commit-Time** | `pipeline.py`, `guardrails.py` | Diff-hunk scoping (`git diff -U0`); AST blocks `exec`/`eval`/`__import__` and `pickle`/`dill`/`torch.load` without `weights_only=True`; secret/conflict scan skips files >512 KB and `.min.js`/`.lock`/`.map`/media; `ScopeGuard` (`--allow-prefix`) + concurrent Ruff/Dart. |
@@ -118,7 +118,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Access Control & Audit** | `access_control.py`, `audit.py` | `RolePolicy` (`deny_by_default=True`), `AccessDecision.require_approval` with `args_sha256` + `expires_at` `ApprovalToken`; SHA-256 hash-chained `AuditEvent` JSONL with W3C `trace_id`/`span_id`. |
 | **Non-Programming Governance** | `governance.py`, `policies/medical_legal_rules.json` | `ResponsePolicyGuard` baseline (`unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount`) and context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`); `DomainComplianceGuard` disclaimers + HITL; `PIIScanner` (`[REDACTED:SSN\|CARD\|EMAIL\|PHONE\|MRN]`); `UntrustedContentSanitizer` (`[QUARANTINED_INSTRUCTION]`); `ContentModerationGate` (`[BLOCKED_BY_MODERATION]`); and `DEFAULT_BLOCKED_MESSAGE` on `GovernanceResult.blocked_message` when `allowed=False`. |
 ## 6. AI Agent Guardrail Design and Governance
-### Sandbox Architecture
+### 6.a Sandbox Architecture
 The AI coding agent runs headless inside a locked-down Docker container (`--network=none --read-only --cap-drop=ALL`, repo mounted `/workspace:ro`). Host `broker.py` mediates tool/OS calls (allowlist, path jail, rate limit) and `proxy.py` mediates outbound LLM/network calls (domain allowlist, SSRF blocking, dummy-token ↔ real-API-key swap).
 ```bash
 docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
@@ -133,13 +133,13 @@ docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-
 | Drop database | `broker.py` blocks `dropdb`, `psql -c`, and destructive subcommands |
 | Credential / data exfil | `--network=none`, scrubbed env, `proxy.py` domain allowlist & SSRF block |
 | Container escape | `--cap-drop=ALL`, `--security-opt=no-new-privileges`, read-only root FS |
-### Planned AI Agent Guardrail Improvements
+### 6.b Planned AI Agent Guardrail Improvements
 | # | Improvement | Details |
 | :--- | :--- | :--- |
 | **1** | **Egress Proxy & Third-Party CLI Proxy** (`proxy.py`, `guardrail_addon.py`) | `aiohttp` egress proxy + mitmproxy `CONNECT` addon with domain allowlist, SSRF blocking, and dummy-token ↔ real-API-key swap. |
 | **2** | **Sandbox Runtime & OS/Tool Broker** (`broker.py`) | `bubblewrap`/Docker/AppContainer isolation with `shell=False` command allowlists, path canonicalization jails, and `env -i` credential scrubbing. |
 | **3** | **MCP Broker Mode** | Expose `broker.py` guarded tools as an MCP server for third-party CLIs, disabling unrestricted built-in shell tools. |
-### Non-Programming AI Governance and Runtime Context Switching
+### 6.c Non-Programming AI Governance and Runtime Context Switching
 `quality_gate/governance.py` extends guardrails beyond coding workflows to 5 production scenarios:
 | Scenario | Guard | Behavior |
 | :--- | :--- | :--- |
@@ -148,7 +148,7 @@ docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-
 | **Enterprise Data & PII** | `PIIScanner` | Redacts SSNs, credit cards, emails, phone numbers, and MRNs. |
 | **Autonomous Agents** | `UntrustedContentSanitizer` | Quarantines indirect prompt-injection patterns, hidden HTML `display:none`/`data-testid="ai-context"` blocks, and directive-bearing HTML comments from untrusted external content. |
 | **Trust & Safety** | `ContentModerationGate` | Screens inputs/outputs for self-harm, hate speech, and fraud. |
-### Dynamic Context Registration
+### 6.d Dynamic Context Registration
 ```python
 from quality_gate.governance import GovernancePipeline
 pipeline = GovernancePipeline()
@@ -164,7 +164,7 @@ res = pipeline.evaluate_output("I prescribe you 50mg daily.", context="medical",
 | **RAG Integration** | Pairs with [`enterprise-rag-pgvector-rbac`](../enterprise-rag-pgvector-rbac/README.md#1-architecture--ai-governance-cheat-sheet) (`app/services/governance_guard.py`) for in-database RBAC, groundedness verification, and AI provenance headers. |
 ## 7. Reusable Agent Plugin
 The `.agents/plugins/python-standards/` directory packages reusable Antigravity rules, skills, and hooks derived from `enterprise-rag-pgvector-rbac`:
-### Plugin Components
+### 7.a Plugin Components
 | Component | Purpose |
 | :--- | :--- |
 | `plugin.json` | `python-standards` plugin manifest. |
@@ -172,14 +172,14 @@ The `.agents/plugins/python-standards/` directory packages reusable Antigravity 
 | `skills/python-project-template/SKILL.md` | On-demand templates for `pyproject.toml`, `schema.sql`, `README.md`, and `.agents/plugins.json`. |
 | `hooks.json` | `PostToolUse` lifecycle hook running `ruff check --select E,W,F,I,B,S` after `write_file`/`edit_file`. |
 | `quality_gate/standards_validator.py` & `tests/test_standards_validator.py` | Deterministic SQL idempotency and repository Markdown validators. |
-### 4-Layer Deterministic Enforcement
+### 7.b 4-Layer Deterministic Enforcement
 | Layer | Mechanism | Enforcement |
 | :--- | :--- | :--- |
 | **1. Rules & Skills** | `AGENTS.md`, `SKILL.md` | Guide agent behavior. |
 | **2. Antigravity Hooks** | `hooks.json` | Run `ruff` automatically after file edits. |
 | **3. Git Pre-Commit & CI** | `.pre-commit-config.yaml`, `.github/workflows/reusable-quality-gate.yml` | Block non-compliant commits and PRs. |
 | **4. Runtime Policy-as-Code** | `quality_gate/` + `policies/` | Enforce fail-closed tool guardrails. |
-### Consumer Wiring and Updates
+### 7.c Consumer Wiring and Updates
 | Topic | Details |
 | :--- | :--- |
 | **Registration** | Sibling repositories (such as `D:\src\enterprise-rag-pgvector-rbac`) register the plugin via `.agents/plugins.json` pointing to `../quality-gate/.agents/plugins/python-standards`, or copy/symlink it into `~/.gemini/config/plugins/`. |
