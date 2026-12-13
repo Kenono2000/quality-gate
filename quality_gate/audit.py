@@ -278,3 +278,22 @@ class AuditLogger:
             total = len(self._events)
             overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
             return {"total_events": total, "human_overrides": overrides}
+
+    def export_compliance_evidence(self) -> Dict[str, Any]:
+        """Export tamper-evident decision & policy provenance summary (EN 18286 / ISO 42001 / NIST SP 2400)."""
+        chain_valid = self.verify_chain() and self.verify_file()
+        with self._lock:
+            total = len(self._events)
+            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
+            denials = sum(1 for ev in self._events if ev.outcome in {"denied", "blocked", "rejected"})
+            approvals = sum(1 for ev in self._events if ev.outcome in {"approved", "allowed"})
+            policy_hashes = sorted({ev.policy_hash for ev in self._events if ev.policy_hash})
+            return {
+                "total_events": total,
+                "chain_valid": chain_valid,
+                "human_overrides": overrides,
+                "denials": denials,
+                "approvals": approvals,
+                "policy_hashes": policy_hashes,
+                "standards": ["NIST-SI-RMF-2.0", "NIST-SP-2400-101.ipd", "EN-18286:2026", "ISO/IEC-42001"],
+            }

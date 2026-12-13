@@ -26,13 +26,15 @@ class AccessDecision:
 
 @dataclass(frozen=True)
 class ApprovalToken:
-    """Argument-bound, TTL-bounded HITL approval token."""
+    """Argument-bound, TTL-bounded, optionally HMAC-signed HITL approval token."""
 
     principal_id: str
     args_sha256: str
     approvers: tuple[str, ...]
     issued_at: float
     expires_at: float
+    nonce: str = ""
+    signature: str = ""
 
 
 class RolePolicy:
@@ -172,14 +174,46 @@ class RolePolicy:
         )
 
     @staticmethod
+    def _approval_signing_payload(token: ApprovalToken) -> bytes:
+        approvers_norm = ",".join(sorted({a.strip().lower() for a in token.approvers if a and a.strip()}))
+        raw = (
+            f"{token.principal_id}|{token.args_sha256}|{approvers_norm}|"
+            f"{token.issued_at:.6f}|{token.expires_at:.6f}|{token.nonce}"
+        )
+        return raw.encode("utf-8")
+
+    @classmethod
+    def sign_approval(cls, token: ApprovalToken, signing_key: str) -> ApprovalToken:
+        """Return a new ApprovalToken carrying an HMAC-SHA256 signature."""
+        if not signing_key:
+            raise ValueError("signing_key must be non-empty.")
+        sig = hmac.new(
+            signing_key.encode("utf-8"),
+            cls._approval_signing_payload(token),
+            hashlib.sha256,
+        ).hexdigest()
+        return ApprovalToken(
+            principal_id=token.principal_id,
+            args_sha256=token.args_sha256,
+            approvers=token.approvers,
+            issued_at=token.issued_at,
+            expires_at=token.expires_at,
+            nonce=token.nonce,
+            signature=sig,
+        )
+
+    @classmethod
     def verify_approval(
+        cls,
         token: Optional[ApprovalToken],
         *,
         expected_args_sha256: str,
         required_approvers: int = 1,
         now: Optional[float] = None,
+        signing_key: Optional[str] = None,
+        consumed_nonces: Optional[set[str]] = None,
     ) -> tuple[bool, str]:
-        """Verify argument-bound HITL approval with fail-closed TTL expiration."""
+        """Verify argument-bound HITL approval with fail-closed TTL, HMAC, and nonce replay checks."""
         if token is None:
             return False, "Missing HITL approval token."
         if not expected_args_sha256 or not token.args_sha256:
@@ -191,7 +225,24 @@ class RolePolicy:
             return False, "Invalid approval validity window."
         if current >= token.expires_at:
             return False, "HITL approval token expired."
+        if signing_key is not None:
+            if not token.signature:
+                return False, "Missing HMAC signature on HITL approval token."
+            expected_sig = hmac.new(
+                signing_key.encode("utf-8"),
+                cls._approval_signing_payload(token),
+                hashlib.sha256,
+            ).hexdigest()
+            if not hmac.compare_digest(token.signature, expected_sig):
+                return False, "Invalid HITL approval HMAC signature."
+        if consumed_nonces is not None:
+            if not token.nonce or not token.nonce.strip():
+                return False, "Missing single-use nonce on HITL approval token."
+            if token.nonce in consumed_nonces:
+                return False, "HITL approval token nonce already consumed (replay blocked)."
         unique_approvers = {a.strip().lower() for a in token.approvers if a and a.strip()}
         if len(unique_approvers) < max(1, required_approvers):
             return False, f"Insufficient approvers ({len(unique_approvers)} < {max(1, required_approvers)})."
+        if consumed_nonces is not None:
+            consumed_nonces.add(token.nonce)
         return True, "HITL approval verified."

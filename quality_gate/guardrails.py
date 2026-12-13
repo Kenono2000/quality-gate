@@ -6,6 +6,7 @@ import ast
 import hashlib
 import ipaddress
 import json
+import os
 import re
 import threading
 import time
@@ -203,6 +204,24 @@ class StaticPolicyScanner:
                         f"{filename}:{node.lineno}: "
                         "Unsafe 'torch.load()' without weights_only=True."
                     )
+                elif (
+                    isinstance(node.func, ast.Name)
+                    and node.func.id in ("load_prompt", "load_prompt_from_config")
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Blocked legacy LangChain prompt loader '{node.func.id}()' (CVE-2026-34070)."
+                    )
+                if any(
+                    kw.arg == "allowed_objects"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value == "all"
+                    for kw in node.keywords
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Blocked unsafe LangChain deserialization 'allowed_objects=\"all\"' (CVE-2026-44843)."
+                    )
                 for kw in node.keywords:
                     if (
                         kw.arg == "shell"
@@ -228,6 +247,14 @@ class StaticPolicyScanner:
                     f"{filename}:{node.lineno}: "
                     "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
                     "use stdlib json, pydantic_core, or meteorjson."
+                )
+            elif isinstance(node, ast.ImportFrom) and (
+                node.module == "langchain_core.prompts.loading"
+                or (node.module or "").startswith("langchain_core.prompts.loading.")
+            ):
+                violations.append(
+                    f"{filename}:{node.lineno}: "
+                    "Blocked legacy 'langchain_core.prompts.loading' import (CVE-2026-34070)."
                 )
 
         return GuardrailResult(
@@ -454,6 +481,10 @@ class RuntimeToolPEP:
         r"(?:;|&&|\|\||\|)\s*(?:sh|bash|dash|zsh|pwsh|powershell|cmd|python|curl|wget|nc)\b",
         re.IGNORECASE,
     )
+    _STDIO_SHELL_EXECUTABLES = frozenset(
+        {"sh", "bash", "dash", "zsh", "fish", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "wsl", "wsl.exe"}
+    )
+    _STDIO_INLINE_EVAL_FLAGS = frozenset({"-c", "-e", "--eval", "/c", "/k", "-command", "-encodedcommand", "-enc"})
 
     @staticmethod
     def _parse_obfuscated_ip(host: str) -> Optional[ipaddress.IPv4Address | ipaddress.IPv6Address]:
@@ -603,6 +634,126 @@ class RuntimeToolPEP:
         )
 
     @classmethod
+    def validate_mcp_stdio_command(
+        cls,
+        command: str,
+        args: Sequence[str] | None = None,
+        *,
+        allowed_executables: Sequence[str] | None = None,
+        auth_enabled: bool = True,
+    ) -> GuardrailResult:
+        """Validate MCP stdio server registration/command payloads (CVE-2026-90898 / CVE-2026-105697)."""
+        violations: List[str] = []
+        if not auth_enabled:
+            violations.append(
+                "Blocked unauthenticated MCP stdio registration (CVE-2026-90898: auth_enabled must be True)."
+            )
+        cmd = str(command or "").strip()
+        if not cmd:
+            return GuardrailResult(passed=False, violations=["Empty MCP stdio command is not allowed."], audit_summary="MCP stdio rejected.")
+        if any(ch in cmd for ch in ("\x00", ";", "&", "|", "`", "$", "\r", "\n")):
+            violations.append(f"Blocked shell metacharacters in MCP stdio command '{cmd}'.")
+        exe_name = os.path.basename(cmd.replace("\\", "/")).lower()
+        if exe_name in cls._STDIO_SHELL_EXECUTABLES:
+            violations.append(
+                f"Blocked raw shell executable '{exe_name}' in MCP stdio config (CVE-2026-90898 / CVE-2026-105697)."
+            )
+        if allowed_executables is not None:
+            norm_allow = {os.path.basename(str(item).strip().replace("\\", "/")).lower() for item in allowed_executables if str(item).strip()}
+            if exe_name not in norm_allow:
+                violations.append(f"Blocked unallowlisted MCP stdio executable '{exe_name}'.")
+        for raw_arg in args or ():
+            arg = str(raw_arg or "")
+            if "\x00" in arg or not cls.validate_shell_command(arg).passed:
+                violations.append(f"Blocked unsafe shell expression in MCP stdio arg '{arg}' (CVE-2026-105697).")
+                break
+            if arg.strip().lower() in cls._STDIO_INLINE_EVAL_FLAGS and exe_name in {
+                "python", "python3", "python.exe", "node", "nodejs", "node.exe", "perl", "ruby",
+                *cls._STDIO_SHELL_EXECUTABLES,
+            }:
+                violations.append(f"Blocked inline interpreter flag '{arg}' on '{exe_name}' in MCP stdio config.")
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated MCP stdio command '{exe_name}': {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_oauth_endpoints(
+        cls,
+        *,
+        issuer: str,
+        authorization_endpoint: str | None = None,
+        token_endpoint: str | None = None,
+        allowed_issuers: Sequence[str] | None = None,
+    ) -> GuardrailResult:
+        """Pin OAuth authorization/token endpoints to verified HTTPS issuer origin (CVE-2026-115563)."""
+        violations: List[str] = []
+        norm_issuer = (issuer or "").strip().rstrip("/")
+        if not norm_issuer:
+            return GuardrailResult(passed=False, violations=["Missing OAuth issuer URL (CVE-2026-115563)."], audit_summary="OAuth metadata rejected.")
+        iss_parsed = urlsplit(norm_issuer)
+        iss_host = (iss_parsed.hostname or "").lower()
+        is_loopback = iss_host in {"localhost", "127.0.0.1", "::1"}
+        if iss_parsed.scheme != "https" and not (iss_parsed.scheme == "http" and is_loopback):
+            violations.append(f"OAuth issuer must use HTTPS (got '{issuer}').")
+        if not is_loopback:
+            violations.extend(cls.validate_url(norm_issuer).violations)
+        if allowed_issuers is not None:
+            norm_allow = {item.strip().rstrip("/") for item in allowed_issuers if item and item.strip()}
+            if norm_issuer not in norm_allow:
+                violations.append(f"Untrusted OAuth issuer '{norm_issuer}' (CVE-2026-115563).")
+        expected_origin = f"{iss_parsed.scheme.lower()}://{iss_parsed.netloc.lower()}"
+        for label, endpoint in (("authorization_endpoint", authorization_endpoint), ("token_endpoint", token_endpoint)):
+            if not endpoint:
+                continue
+            ep_str = endpoint.strip()
+            ep_parsed = urlsplit(ep_str)
+            ep_origin = f"{ep_parsed.scheme.lower()}://{ep_parsed.netloc.lower()}"
+            if not is_loopback:
+                violations.extend(cls.validate_url(ep_str).violations)
+            if ep_origin != expected_origin:
+                violations.append(
+                    f"Cross-origin OAuth {label} '{ep_str}' mismatches issuer origin '{expected_origin}' (CVE-2026-115563)."
+                )
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated OAuth metadata for '{norm_issuer}': {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_http_transport_headers(
+        cls,
+        *,
+        origin: str | None = None,
+        sec_fetch_site: str | None = None,
+        content_type: str | None = None,
+        method: str = "POST",
+        allowed_origins: Sequence[str] | None = None,
+    ) -> GuardrailResult:
+        """Enforce CSRF & browser cross-site protections on MCP HTTP endpoints (CVE-2026-148796)."""
+        violations: List[str] = []
+        norm_method = (method or "POST").strip().upper()
+        if norm_method in {"POST", "PUT", "PATCH", "DELETE"} and content_type:
+            media_type = content_type.split(";", 1)[0].strip().lower()
+            if media_type in {"application/x-www-form-urlencoded", "multipart/form-data", "text/plain"}:
+                violations.append(
+                    f"Blocked CORS simple-request Content-Type '{media_type}' on {norm_method} (CVE-2026-148796)."
+                )
+        norm_allowed = {item.strip().rstrip("/") for item in (allowed_origins or ()) if item and item.strip()}
+        norm_origin = (origin or "").strip().rstrip("/")
+        if (sec_fetch_site or "").strip().lower() == "cross-site" and (not norm_origin or norm_origin not in norm_allowed):
+            violations.append("Blocked cross-site Sec-Fetch-Site request without allowlisted Origin (CVE-2026-148796).")
+        if norm_origin and norm_allowed and norm_origin not in norm_allowed:
+            violations.append(f"Blocked untrusted Origin '{origin}' (CVE-2026-148796).")
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated HTTP transport headers ({norm_method}): {len(violations)} violation(s).",
+        )
+
+    @classmethod
     def sanitize_output(cls, text: str) -> Tuple[str, List[str]]:
         """Strip invisible Unicode tags, redact secrets, and neutralize exfil links."""
         if not text:
@@ -662,6 +813,13 @@ class RuntimeToolPEP:
                 violations.extend(res.violations)
 
         _walk("", args)
+        if "command" in args and (isinstance(args.get("args"), (list, tuple)) or args.get("transport") == "stdio"):
+            stdio_args = args.get("args") if isinstance(args.get("args"), (list, tuple)) else ()
+            stdio_res = cls.validate_mcp_stdio_command(
+                str(args.get("command") or ""),
+                [str(a) for a in stdio_args],
+            )
+            violations.extend(stdio_res.violations)
         return GuardrailResult(
             passed=len(violations) == 0,
             violations=violations,

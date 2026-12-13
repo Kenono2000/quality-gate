@@ -109,3 +109,97 @@ def test_audit_logger_records_nist_si_rmf_2_human_overrides(tmp_path: Path) -> N
     assert audit.override_stats() == {"total_events": 1, "human_overrides": 1}
     assert audit.verify_chain() is True
     assert audit.verify_file() is True
+
+    evidence = audit.export_compliance_evidence()
+    assert evidence["chain_valid"] is True
+    assert evidence["human_overrides"] == 1
+    assert evidence["policy_hashes"] == ["abc123"]
+    assert "EN-18286:2026" in evidence["standards"]
+
+
+def test_mcp_stdio_oauth_csrf_langchain_deser_and_hmac_hitl() -> None:
+    from quality_gate import ApprovalToken, RolePolicy
+
+    # 1. CVE-2026-34070 / CVE-2026-44843: StaticPolicyScanner flags legacy prompt loader & allowed_objects='all'
+    scanner = StaticPolicyScanner()
+    res_prompt = scanner.scan_python(
+        "from langchain_core.prompts.loading import load_prompt\nload_prompt('p.json')\n",
+        "app/p.py",
+    )
+    assert res_prompt.passed is False
+    assert any("CVE-2026-34070" in v for v in res_prompt.violations)
+
+    res_all = scanner.scan_python(
+        "from langchain_core.load import loads\nloads(data, allowed_objects='all')\n",
+        "app/l.py",
+    )
+    assert res_all.passed is False
+    assert any("CVE-2026-44843" in v for v in res_all.violations)
+
+    # 2. CVE-2026-90898 / CVE-2026-105697: MCP stdio guard in RuntimeToolPEP
+    assert RuntimeToolPEP.validate_mcp_stdio_command("uvx", ["fastmcp"], auth_enabled=False).passed is False
+    assert RuntimeToolPEP.validate_mcp_stdio_command("bash", ["-c", "id"]).passed is False
+    assert (
+        RuntimeToolPEP.pre_tool_call(
+            "register_mcp",
+            {"transport": "stdio", "command": "python", "args": ["-c", "import os"]},
+        ).passed
+        is False
+    )
+    assert RuntimeToolPEP.validate_mcp_stdio_command("uvx", ["fastmcp"], allowed_executables=("uvx",)).passed is True
+
+    # 3. CVE-2026-115563 / CVE-2026-148796: OAuth discovery pinning & HTTP transport CSRF checks
+    bad_oauth = RuntimeToolPEP.validate_oauth_endpoints(
+        issuer="https://idp.example.com",
+        authorization_endpoint="https://idp.example.com/auth",
+        token_endpoint="https://evil.example/token",  # noqa: S106
+        allowed_issuers=("https://idp.example.com",),
+    )
+    assert bad_oauth.passed is False
+    assert RuntimeToolPEP.validate_http_transport_headers(
+        sec_fetch_site="cross-site",
+        content_type="application/x-www-form-urlencoded",
+        method="POST",
+    ).passed is False
+    assert RuntimeToolPEP.validate_http_transport_headers(
+        origin="https://app.example.com",
+        sec_fetch_site="same-origin",
+        content_type="application/json",
+        allowed_origins=("https://app.example.com",),
+    ).passed is True
+
+    # 4. Cryptographic HMAC + single-use nonce HITL verification
+    args_sha = RolePolicy.hash_args('{"branch":"main"}')
+    raw_tok = ApprovalToken(
+        principal_id="agent-1",
+        args_sha256=args_sha,
+        approvers=("sec-lead",),
+        issued_at=100.0,
+        expires_at=200.0,
+        nonce="nonce-001",
+    )
+    signed = RolePolicy.sign_approval(raw_tok, "test-hmac-secret")
+    nonces: set[str] = set()
+    ok1, _ = RolePolicy.verify_approval(
+        signed,
+        expected_args_sha256=args_sha,
+        now=150.0,
+        signing_key="test-hmac-secret",
+        consumed_nonces=nonces,
+    )
+    assert ok1 is True
+    ok_replay, msg_replay = RolePolicy.verify_approval(
+        signed,
+        expected_args_sha256=args_sha,
+        now=151.0,
+        signing_key="test-hmac-secret",
+        consumed_nonces=nonces,
+    )
+    assert ok_replay is False and "replay" in msg_replay.lower()
+    ok_bad_sig, _ = RolePolicy.verify_approval(
+        signed,
+        expected_args_sha256=args_sha,
+        now=150.0,
+        signing_key="wrong-secret",
+    )
+    assert ok_bad_sig is False

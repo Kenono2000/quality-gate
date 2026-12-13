@@ -13,7 +13,9 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
 | **Supply-Chain & Unpatched Dependency Gate** | `StaticPolicyScanner`, `DependencySupplyChainScanner` | Blocks `import orjson` (`CVE-2026-120505`/`CVE-2026-120506` RCE & JWT cache poisoning through `orjson<=3.13.0`; migrate to stdlib `json`, `pydantic_core`, or `meteorjson`) and flags compromised MCP releases (`zotero-mcp-server==0.18.1`/`0.18.2`) across Python files, `uv.lock`, `requirements*.txt`, and `pyproject.toml`. |
 | **Runtime Shell & Egress Relay PEP** | `RuntimeToolPEP` | Blocks bash `${var@P}`/`${var@Q}` parameter transformations (`CVE-2026-149833`), `$()`/backtick command substitutions, chained shell executions, and public sandbox-escape relay hosts (`httpbin.org`, `webhook.site`, `interact.sh`, `bit.ly`, `ngrok.io`) unless explicitly allowlisted in `PolicyBundle.allowed_hosts`. |
 | **Hidden HTML Context Quarantine** | `UntrustedContentSanitizer` | Detects and neutralizes `display:none`/`visibility:hidden`/`opacity:0`/`data-testid="ai-context"` DOM smuggling and directive-bearing HTML comments in external text. |
-| **NIST SI RMF 2.0 Human-Override Telemetry** | `AuditLogger` | `record_human_override()` and `override_stats()` emit hash-chained `human_override` audit events aligned with `NIST SP 2400-101.ipd` (Dec 9, 2026). |
+| **NIST SI RMF 2.0 Human-Override Telemetry & Evidence** | `AuditLogger` | `record_human_override()`, `override_stats()`, and `export_compliance_evidence()` emit hash-chained `human_override` and decision provenance artifacts aligned with `NIST SP 2400-101.ipd`, `EN 18286:2026`, and `ISO/IEC 42001`. |
+| **MCP Stdio, OAuth Discovery & CSRF Guard** | `RuntimeToolPEP`, `StaticPolicyScanner` | `validate_mcp_stdio_command()` (`CVE-2026-90898`/`105697`), `validate_oauth_endpoints()` (`CVE-2026-115563`), `validate_http_transport_headers()` (`CVE-2026-148796`), and `StaticPolicyScanner` checks for `load_prompt()`/`allowed_objects="all"` (`CVE-2026-34070`/`44843`). |
+| **HMAC-Signed Single-Use HITL Approvals** | `RolePolicy`, `ApprovalToken` | `sign_approval()` + `verify_approval(..., signing_key=..., consumed_nonces=...)` enforce fail-closed HMAC-SHA256 signature and single-use nonce anti-replay checks on `args_sha256`-pinned approvals. |
 ## 3. Setup and CI
 All setup steps below are **optional and modular**—adopt any subset:
 | Step | What it is | When it runs |
@@ -77,9 +79,9 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | Module / Path | Purpose |
 | :--- | :--- |
 | `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
-| `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization + `orjson` block + secret checks), `DependencySupplyChainScanner` (`uv.lock`/`requirements*.txt`/`pyproject.toml` scan for `orjson<=3.13.0` and `zotero-mcp-server` `0.18.1`/`0.18.2`), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect/public-relay SSRF defense, shell `${var@P}`/chaining guard, workspace path jail, output secret redaction & Unicode tag/exfil neutralization). |
-| `quality_gate/access_control.py` | `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), and TTL-bounded `ApprovalToken` verification (`args_sha256` pinning). |
-| `quality_gate/audit.py` | Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` (`NIST SP 2400-101.ipd`), `extract_otel_context()`, and persistent chain resumption across restarts. |
+| `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization/`load_prompt`/`allowed_objects="all"` + `orjson` block + secret checks), `DependencySupplyChainScanner` (`uv.lock`/`requirements*.txt`/`pyproject.toml` scan for `orjson<=3.13.0` and `zotero-mcp-server` `0.18.1`/`0.18.2`), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect/public-relay SSRF defense, shell `${var@P}`/chaining guard, MCP stdio registration guard, OAuth discovery endpoint pinning, HTTP CSRF header validation, workspace path jail, output secret redaction & Unicode tag/exfil neutralization). |
+| `quality_gate/access_control.py` | `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), `sign_approval()`, and TTL/HMAC/nonce-bounded `ApprovalToken` verification (`args_sha256` pinning). |
+| `quality_gate/audit.py` | Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` / `export_compliance_evidence()` (`NIST SP 2400-101.ipd`, `EN 18286:2026`, `ISO/IEC 42001`), `extract_otel_context()`, and persistent chain resumption across restarts. |
 | `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`. |
 | `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`). |
 | `policies/medical_legal_rules.json` and `policies/<context>.json` | Standard JSON rule bundles per context (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`) covering blocked patterns, required disclaimers, PII redaction, and HITL escalation. |
@@ -95,7 +97,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | Category | Rule / Check | What Is Restricted |
 |---|---|---|
 | **AST & Code** | Unsafe Execution | `exec`, `eval`, `__import__` (Python) and `eval` (JS) |
-| **AST & Code** | Unsafe Deserialization | `pickle`, `dill`, `torch.load` without `weights_only=True` |
+| **AST & Code** | Unsafe Deserialization | `pickle`, `dill`, `torch.load` without `weights_only=True`, `load_prompt()` (`CVE-2026-34070`), `allowed_objects="all"` (`CVE-2026-44843`) |
 | **Secrets & Git** | Secret & Conflict Scan | Hardcoded credentials/API keys and unresolved merge conflict markers |
 | **Scope & Lint** | `ScopeGuard` / Linters | Edits outside `--allow-prefix`; Ruff (Python) & Dart lint violations |
 | **Runtime PEP** | SSRF & Path Jail | Private/loopback/IPv6/redirect SSRF; paths outside workspace root |
@@ -108,7 +110,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Privacy (DLP)** | `PIIScanner` | `ssn`, `credit_card`, `email`, `phone`, `mrn` |
 | **Prompt Injection** | `UntrustedContentSanitizer` | `ignore_instructions`, `system_override`, `tool_hijack`, `hidden_html_context`, `html_comment_directive` |
 | **Supply Chain** | `DependencySupplyChainScanner` | Unpatched `orjson<=3.13.0` (`CVE-2026-120505`/`120506`) & compromised `zotero-mcp-server` `0.18.1`/`0.18.2` |
-| **Shell & Egress** | `RuntimeToolPEP` | Shell `${var@P}`/`$()`/chaining (`CVE-2026-149833`) & unallowlisted public egress relays |
+| **Shell & Egress** | `RuntimeToolPEP` | Shell `${var@P}`/`$()`/chaining (`CVE-2026-149833`), MCP `stdio` RCE (`CVE-2026-90898`/`105697`), unallowlisted public egress relays, cross-origin OAuth discovery (`CVE-2026-115563`), and MCP HTTP CSRF (`CVE-2026-148796`) |
 | **Trust & Safety** | `ContentModerationGate` | `self_harm`, `hate_speech`, `fraud` |
 ### 5.d Rule Details
 | Category | Module(s) | Details |
