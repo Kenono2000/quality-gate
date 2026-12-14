@@ -46,3 +46,14 @@ def test_validate_file_dispatches_by_extension(tmp_path: Path) -> None:
     py_file = tmp_path / "app.py"
     py_file.write_text("print('ok')\n", encoding="utf-8")
     assert validate_file(py_file) == []  # noqa: S101
+
+    copy_sql = tmp_path / "evil.sql"
+    copy_sql.write_text("COPY t FROM PROGRAM 'id';\n", encoding="utf-8")
+    assert any("CVE-2026-150649" in err for err in validate_file(copy_sql))  # noqa: S101
+
+    compose_file = tmp_path / "docker-compose.yml"
+    compose_file.write_text(
+        "services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: letta\n    ports:\n      - \"5432:5432\"\n",
+        encoding="utf-8",
+    )
+    assert len(validate_file(compose_file)) == 2  # noqa: S101

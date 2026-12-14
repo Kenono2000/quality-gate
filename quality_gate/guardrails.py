@@ -172,11 +172,35 @@ class StaticPolicyScanner:
                     )
                 elif (
                     isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "system"
+                    and node.func.attr in ("system", "popen")
                 ):
                     violations.append(
                         f"{filename}:{node.lineno}: "
-                        "Forbidden attribute call '.system()'."
+                        f"Forbidden attribute call '.{node.func.attr}()'."
+                    )
+                elif (
+                    isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "yaml"
+                    and node.func.attr in ("load", "unsafe_load")
+                    and not (
+                        node.func.attr == "load"
+                        and any(
+                            kw.arg == "Loader"
+                            and (
+                                (isinstance(kw.value, ast.Name) and kw.value.id in ("SafeLoader", "CSafeLoader"))
+                                or (
+                                    isinstance(kw.value, ast.Attribute)
+                                    and kw.value.attr in ("SafeLoader", "CSafeLoader")
+                                )
+                            )
+                            for kw in node.keywords
+                        )
+                    )
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Unsafe YAML deserialization 'yaml.{node.func.attr}()' without SafeLoader."
                     )
                 elif (
                     isinstance(node.func, ast.Attribute)
@@ -485,6 +509,8 @@ class RuntimeToolPEP:
         {"sh", "bash", "dash", "zsh", "fish", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "wsl", "wsl.exe"}
     )
     _STDIO_INLINE_EVAL_FLAGS = frozenset({"-c", "-e", "--eval", "/c", "/k", "-command", "-encodedcommand", "-enc"})
+    _INVISIBLE_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\U000e0000-\U000e007f\u200b-\u200f\ufeff]")
+    _OPAQUE_BLOB_RE = re.compile(r"(?<![A-Za-z0-9+/=_-])(?:[A-Za-z0-9+/]{64,}={0,2}|[0-9a-fA-F]{64,})(?![A-Za-z0-9+/=_-])")
 
     @staticmethod
     def _parse_obfuscated_ip(host: str) -> Optional[ipaddress.IPv4Address | ipaddress.IPv6Address]:
@@ -751,6 +777,87 @@ class RuntimeToolPEP:
             passed=len(violations) == 0,
             violations=violations,
             audit_summary=f"Validated HTTP transport headers ({norm_method}): {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_agent_run_spec(
+        cls,
+        spec: Mapping[str, Any],
+        *,
+        caller_roles: Sequence[str] = (),
+        allowed_mcp_endpoints: Sequence[str] | None = None,
+        allowed_skill_registries: Sequence[str] | None = None,
+    ) -> GuardrailResult:
+        """Prevent delegated controller privilege escalation via Secret, skill image, or MCP endpoint refs (CVE-2026-150496)."""
+        violations: List[str] = []
+        norm_roles = {r.strip().lower() for r in caller_roles if r and r.strip()}
+        is_admin = "admin" in norm_roles
+        secret_refs = spec.get("secret_refs") or spec.get("secrets") or []
+        if secret_refs and not is_admin:
+            violations.append(
+                "Blocked non-admin secret_refs delegation under privileged controller identity (CVE-2026-150496)."
+            )
+        skills_images = spec.get("skills_images") or spec.get("skill_images") or []
+        if isinstance(skills_images, str):
+            skills_images = [skills_images]
+        norm_regs = [r.strip().lower().rstrip("/") for r in (allowed_skill_registries or ()) if r and r.strip()]
+        for raw_img in skills_images:
+            img = str(raw_img or "").strip()
+            if not img:
+                continue
+            if "@sha256:" not in img or img.lower().endswith(":latest"):
+                violations.append(
+                    f"Blocked unpinned skills image '{img}' (requires immutable @sha256: digest, CVE-2026-150496)."
+                )
+            if norm_regs and not any(img.lower().startswith(f"{reg}/") for reg in norm_regs):
+                violations.append(f"Blocked unallowlisted skills image registry '{img}' (CVE-2026-150496).")
+        mcp_endpoints = spec.get("mcp_endpoints") or spec.get("mcp_urls") or []
+        if isinstance(mcp_endpoints, str):
+            mcp_endpoints = [mcp_endpoints]
+        norm_eps = {ep.strip().rstrip("/") for ep in (allowed_mcp_endpoints or ()) if ep and ep.strip()}
+        for raw_ep in mcp_endpoints:
+            ep = str(raw_ep or "").strip()
+            if not ep:
+                continue
+            violations.extend(cls.validate_url(ep, allowed_hosts=None).violations)
+            if not is_admin and (not norm_eps or ep.rstrip("/") not in norm_eps):
+                violations.append(
+                    f"Blocked unallowlisted delegated MCP endpoint '{ep}' for non-admin caller (CVE-2026-150496)."
+                )
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated delegated agent run spec: {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_inter_agent_handoff(
+        cls,
+        message: str,
+        *,
+        target_agent: str | None = None,
+        allowed_peer_agents: Sequence[str] | None = None,
+    ) -> GuardrailResult:
+        """Enforce human-auditable inter-agent messages and peer discovery allowlists (ASI07 / ASI10)."""
+        violations: List[str] = []
+        if target_agent is not None:
+            norm_target = target_agent.strip().lower()
+            norm_peers = {p.strip().lower() for p in (allowed_peer_agents or ()) if p and p.strip()}
+            if not norm_target or allowed_peer_agents is None or norm_target not in norm_peers:
+                violations.append(
+                    f"Blocked unallowlisted peer-agent delegation target '{target_agent}' (ASI10)."
+                )
+        raw = str(message or "")
+        if cls._INVISIBLE_CONTROL_RE.search(raw):
+            violations.append("Blocked invisible/control-character smuggling in inter-agent handoff (ASI07).")
+        if cls._OPAQUE_BLOB_RE.search(raw):
+            violations.append(
+                "Blocked opaque unframed encoded blob in inter-agent handoff; messages must remain human-auditable (ASI07)."
+            )
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated inter-agent handoff: {len(violations)} violation(s).",
         )
 
     @classmethod

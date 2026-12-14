@@ -203,3 +203,72 @@ def test_mcp_stdio_oauth_csrf_langchain_deser_and_hmac_hitl() -> None:
         signing_key="wrong-secret",
     )
     assert ok_bad_sig is False
+
+
+def test_dec_14_2026_delegated_agent_run_handoff_yaml_and_sql_compose_gates(tmp_path: Path) -> None:
+    from quality_gate.pipeline import QualityControlPipeline
+
+    # 1. CVE-2026-150777 / ASI05: StaticPolicyScanner blocks yaml.load without SafeLoader and os.popen
+    scanner = StaticPolicyScanner()
+    assert scanner.scan_python("import yaml\nyaml.load(payload)\n", "app/cfg.py").passed is False
+    assert scanner.scan_python("import yaml\nyaml.load(payload, Loader=yaml.SafeLoader)\n", "app/cfg.py").passed is True
+    assert scanner.scan_python("import os\nos.popen('id')\n", "app/cmd.py").passed is False
+
+    # 2. CVE-2026-150496 / ASI03: Delegated controller identity blocks non-admin secret_refs, unpinned skills, & unallowlisted MCP
+    bad_run = RuntimeToolPEP.validate_agent_run_spec(
+        {
+            "secret_refs": ["prod-secret"],
+            "skills_images": ["ghcr.io/org/skill:latest"],
+            "mcp_endpoints": ["https://rogue.example/mcp"],
+        },
+        caller_roles=("engineer",),
+        allowed_mcp_endpoints=("https://mcp.enterprise.example/mcp",),
+        allowed_skill_registries=("ghcr.io/enterprise",),
+    )
+    assert bad_run.passed is False
+    assert any("CVE-2026-150496" in v for v in bad_run.violations)
+    good_run = RuntimeToolPEP.validate_agent_run_spec(
+        {
+            "skills_images": ["ghcr.io/enterprise/skill@sha256:" + "a" * 64],
+            "mcp_endpoints": ["https://mcp.enterprise.example/mcp"],
+        },
+        caller_roles=("engineer",),
+        allowed_mcp_endpoints=("https://mcp.enterprise.example/mcp",),
+        allowed_skill_registries=("ghcr.io/enterprise",),
+    )
+    assert good_run.passed is True
+
+    # 3. ASI07 / ASI10: Human-auditable inter-agent handoff & peer allowlist
+    bad_handoff = RuntimeToolPEP.validate_inter_agent_handoff(
+        "opaque " + ("B" * 80),
+        target_agent="unknown-peer",
+        allowed_peer_agents=("judge", "triager"),
+    )
+    assert bad_handoff.passed is False
+    assert any("ASI10" in v for v in bad_handoff.violations)
+    assert any("ASI07" in v for v in bad_handoff.violations)
+    assert (
+        RuntimeToolPEP.validate_inter_agent_handoff(
+            "Approved patch summary for PR #14.",
+            target_agent="judge",
+            allowed_peer_agents=("judge", "triager"),
+        ).passed
+        is True
+    )
+
+    # 4. CVE-2026-150649: QualityControlPipeline flags SQL COPY FROM PROGRAM and exposed Compose DB ports
+    pipeline = QualityControlPipeline(use_ruff=False)
+    report = pipeline.evaluate_files(
+        {
+            "bad.sql": "COPY users FROM PROGRAM 'whoami';\n",
+            "compose.yaml": "services:\n  db:\n    environment:\n      POSTGRES_PASSWORD: letta\n    ports:\n      - '5432:5432'\n",
+        }
+    )
+    assert report.passed is False
+    rule_ids = {f.rule_id for f in report.findings}
+    assert "SQL-SEC-001" in rule_ids
+    assert "COMPOSE-SEC-001" in rule_ids
+
+    # 5. EU-CRA-2026 included in compliance evidence
+    audit = AuditLogger(log_path=tmp_path / "audit_cra.jsonl")
+    assert "EU-CRA-2026" in audit.export_compliance_evidence()["standards"]

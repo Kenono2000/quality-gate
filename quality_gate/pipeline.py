@@ -17,6 +17,8 @@ from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
+from quality_gate.standards_validator import validate_compose_security, validate_sql_security
+
 
 class Severity(str, Enum):
     BLOCKING = "blocking"
@@ -383,6 +385,18 @@ def _evaluate_single_file(
         per_findings.extend(_check_python_ast(path, content))
     elif lang in ("typescript", "javascript"):
         per_findings.extend(_check_js_ts(path, content))
+    else:
+        norm_name = Path(path).name.lower()
+        if norm_name.endswith(".sql"):
+            for err in validate_sql_security(content, path):
+                per_findings.append(
+                    Finding(rule_id="SQL-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
+                )
+        elif norm_name in {"compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"}:
+            for err in validate_compose_security(content, path):
+                per_findings.append(
+                    Finding(rule_id="COMPOSE-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
+                )
 
     return per_findings, suppressions, lang, is_hunked
 

@@ -295,5 +295,5 @@ class AuditLogger:
                 "denials": denials,
                 "approvals": approvals,
                 "policy_hashes": policy_hashes,
-                "standards": ["NIST-SI-RMF-2.0", "NIST-SP-2400-101.ipd", "EN-18286:2026", "ISO/IEC-42001"],
+                "standards": ["NIST-SI-RMF-2.0", "NIST-SP-2400-101.ipd", "EN-18286:2026", "ISO/IEC-42001", "EU-CRA-2026"],
             }
