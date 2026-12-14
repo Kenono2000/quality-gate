@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Centralized multi-language pre-commit and CI quality gate with verifiable proof attestation."
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["pydantic>=2.0"]
 
 [project.optional-dependencies]
 python = ["ruff>=0.4.0"]
