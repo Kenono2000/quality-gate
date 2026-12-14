@@ -197,6 +197,8 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Non-Programming Governance** | `governance.py`, `policies/medical_legal_rules.json` | `ResponsePolicyGuard` baseline (`unauthorized_refund`, `unauthorized_sla`, `unauthorized_discount`) and context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`); `DomainComplianceGuard` disclaimers + HITL; `PIIScanner` (`[REDACTED:SSN\|CARD\|EMAIL\|PHONE\|MRN]`); `UntrustedContentSanitizer` (`[QUARANTINED_INSTRUCTION]`); `ContentModerationGate` (`[BLOCKED_BY_MODERATION]`); and `DEFAULT_BLOCKED_MESSAGE` on `GovernanceResult.blocked_message` when `allowed=False`. |
 ## 6. AI Agent Guardrail Design and Governance
 ### 6.a Sandbox Architecture
+> [!NOTE]
+> **Status: Planned / Reference Architecture (Not Yet Implemented).** `broker.py`, `proxy.py`, `agent_worker.py`, and the Docker container configuration below are target design specifications and are not currently implemented in this repository.
 The AI coding agent runs headless inside a locked-down Docker container (`--network=none --read-only --cap-drop=ALL`, repo mounted `/workspace:ro`). Host `broker.py` mediates tool/OS calls (allowlist, path jail, rate limit) and `proxy.py` mediates outbound LLM/network calls (domain allowlist, SSRF blocking, dummy-token ↔ real-API-key swap).
 ```bash
 docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
@@ -205,6 +207,37 @@ docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-
   -e AGENT_TOKEN=agent-sandbox-token quality-gate-agent:latest agent_worker.py
 ```
 **Flow:** `Chat UI → Web Backend → AI Model → broker.py (allowlist/jail) → Docker agent_worker.py → broker.py → Chat UI`.
+```mermaid
+flowchart LR
+  subgraph API_Machine["API Machine (Web Backend / Chat UI)"]
+    UI["Web Backend & Chat UI"]
+  end
+  subgraph Host_Machine["Host Machine (Single Server / VM)"]
+    subgraph Code_Worker_Docker["Code Worker Docker (--network=none --read-only --cap-drop=ALL)"]
+      W["agent_worker.py"]
+    end
+    subgraph QG_Runtime["Quality Gate Runtime (Host OS)"]
+      B["broker.py (Tool & OS Broker)"]
+      P["proxy.py (Egress Proxy)"]
+      AC["access_control.py (RolePolicy / ApprovalToken)"]
+      GR["guardrails.py (RuntimeToolPEP / Limits)"]
+      AU["audit.py (AuditLogger)"]
+      WS["/workspace:ro & Host OS"]
+    end
+  end
+  subgraph External_Cloud["External Cloud (Allowlisted)"]
+    LLM["Upstream LLM / External APIs"]
+  end
+  UI -->|"Task dispatch"| W
+  W -->|"TOOL_BROKER_URL (AGENT_TOKEN)"| B
+  B --> AC
+  B --> GR
+  B --> AU
+  B -->|"shell=False, env -i"| WS
+  W -->|"HTTPS_PROXY (dummy token)"| P
+  P --> GR
+  P -->|"Domain allowlist + real API key"| LLM
+```
 | Risk | Control |
 |------|---------|
 | Delete files / `rm -rf` | `--read-only` mount + `broker.py` command allowlist (`shell=False`) |
@@ -212,6 +245,9 @@ docker run --rm --network=none --read-only --cap-drop=ALL --security-opt=no-new-
 | Credential / data exfil | `--network=none`, scrubbed env, `proxy.py` domain allowlist & SSRF block |
 | Container escape | `--cap-drop=ALL`, `--security-opt=no-new-privileges`, read-only root FS |
 ### 6.b Planned AI Agent Guardrail Improvements
+> [!NOTE]
+> **Status: Planned (Not Yet Implemented).** None of the components below (`proxy.py`, `guardrail_addon.py`, `broker.py`, or MCP Broker Mode) exist in the codebase yet.
+
 | # | Improvement | Details |
 | :--- | :--- | :--- |
 | **1** | **Egress Proxy & Third-Party CLI Proxy** (`proxy.py`, `guardrail_addon.py`) | `aiohttp` egress proxy + mitmproxy `CONNECT` addon with domain allowlist, SSRF blocking, and dummy-token ↔ real-API-key swap. |
@@ -294,6 +330,7 @@ The `api-template` skill (`.agents/plugins/python-standards/skills/api-template/
 | `GOOGLE_CLIENT_ID` / `OIDC_CLIENT_ID` | `test-client-id.apps.googleusercontent.com` | Registered client ID |
 | `REQUIRE_GOOGLE_AUTH` | `false` (anonymous fallback) | `true` (fail-closed `401`) |
 | `OIDC_ISSUER` / `OIDC_JWKS_URI` | Optional | IdP issuer / JWKS URI |
+
 The `PostToolUse` hook (`hooks.json`) automatically runs `ruff check --select E,W,F,I,B,S` and `pytest tests/test_api_auth_template.py -q` whenever `api/auth_deps.py`, `api/main.py`, `api/routers/items.py`, or `tests/test_api_auth_template.py` is edited. Manual run: `uv run --with pytest python -m pytest tests/test_api_auth_template.py -v`.
 When adding a new domain router, protect every route with `user: UserIdentity = Depends(get_current_user)`, use `ConfigDict(extra="forbid")` on Pydantic models, and test: (1) no token (`401` when `REQUIRE_GOOGLE_AUTH=true`), (2) valid token (`200`/`201`), (3) invalid token (`401`), and (4) insufficient role (`403`).
 ### 8.e Expected Results Summary
