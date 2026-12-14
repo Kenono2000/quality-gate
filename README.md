@@ -1,6 +1,36 @@
 # 🛡️ quality-gate
 Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolkit (`quality_gate/`).
-**Navigation:** [1. Quick Start](#1-quick-start) | [2. AI Agent Guardrails](#2-ai-agent-guardrails-dec-2026-safeguards) | [3. Setup and CI](#3-setup-and-ci) | [4. Commit-Time Performance](#4-commit-time-performance) | [5. Modules and Rules](#5-modules-and-rules) | [6. Guardrail Design and Governance](#6-ai-agent-guardrail-design-and-governance) | [7. Reusable Agent Plugin](#7-reusable-agent-plugin) | [8. Testing Guide](#8-testing-guide) | [9. Additional Guides](#9-additional-guides)
+**Navigation:**
+- [1. Quick Start](#1-quick-start)
+- [2. AI Agent Guardrails (Dec 2026 Safeguards)](#2-ai-agent-guardrails-dec-2026-safeguards)
+- [3. Setup and CI](#3-setup-and-ci)
+  - [3.a Pre-Commit Hook](#3a-pre-commit-hook)
+  - [3.b Local or CI Installation](#3b-local-or-ci-installation)
+  - [3.c CLI and CI Usage](#3c-cli-and-ci-usage)
+  - [3.d Antigravity Agent Plugin](#3d-antigravity-agent-plugin)
+- [4. Commit-Time Performance](#4-commit-time-performance)
+- [5. Modules and Rules](#5-modules-and-rules)
+  - [5.a Implemented Modules](#5a-implemented-modules)
+  - [5.b Enforced Rules and Guardrails](#5b-enforced-rules-and-guardrails)
+  - [5.c Complete Quality Gate Rules Reference](#5c-complete-quality-gate-rules-reference)
+  - [5.d Rule Details](#5d-rule-details)
+- [6. AI Agent Guardrail Design and Governance](#6-ai-agent-guardrail-design-and-governance)
+  - [6.a Sandbox Architecture](#6a-sandbox-architecture)
+  - [6.b Planned AI Agent Guardrail Improvements](#6b-planned-ai-agent-guardrail-improvements)
+  - [6.c Non-Programming AI Governance and Runtime Context Switching](#6c-non-programming-ai-governance-and-runtime-context-switching)
+  - [6.d Dynamic Context Registration](#6d-dynamic-context-registration)
+- [7. Reusable Agent Plugin](#7-reusable-agent-plugin)
+  - [7.a Plugin Components](#7a-plugin-components)
+  - [7.b 4-Layer Deterministic Enforcement](#7b-4-layer-deterministic-enforcement)
+  - [7.c Consumer Wiring and Updates](#7c-consumer-wiring-and-updates)
+- [8. Testing Guide](#8-testing-guide)
+  - [8.a Prerequisites and Quick Commands](#8a-prerequisites-and-quick-commands)
+  - [8.b Python Standard Verification](#8b-python-standard-verification)
+  - [8.c Templates and Standards Validator](#8c-templates-and-standards-validator)
+  - [8.d Secured FastAPI API Template](#8d-secured-fastapi-api-template)
+  - [8.e Expected Results Summary](#8e-expected-results-summary)
+  - [8.f Reference Test Examples](#8f-reference-test-examples)
+- [9. Additional Guides](#9-additional-guides)
 ## 1. Quick Start
 | Step | Description | Command |
 | :--- | :--- | :--- |
