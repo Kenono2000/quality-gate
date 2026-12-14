@@ -8,6 +8,7 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
   - [3.b Local or CI Installation](#3b-local-or-ci-installation)
   - [3.c CLI and CI Usage](#3c-cli-and-ci-usage)
   - [3.d Antigravity Agent Plugin](#3d-antigravity-agent-plugin)
+  - [3.e GitHub Actions](#3e-github-actions)
 - [4. Commit-Time Performance](#4-commit-time-performance)
 - [5. Modules and Rules](#5-modules-and-rules)
   - [5.a Implemented Modules](#5a-implemented-modules)
@@ -56,6 +57,7 @@ All setup steps below are **optional and modular**—adopt any subset:
 | **3.b Local or CI Installation** | Install the tool (`pip install ...`) | Setup step if running `quality-gate` manually, in CI, or importing in Python |
 | **3.c CLI and CI Usage** | Run the tool (`quality-gate ...`) | On demand in terminal or in CI/PRs (requires **3.b**) |
 | **3.d Antigravity Agent Plugin** | AI coding guardrails (`.agents/plugins.json`) | While coding with the AI agent (rules, templates, `PostToolUse` Ruff hook) |
+| **3.e GitHub Actions** | Automated PR/push CI workflow (`.github/workflows/quality-gate.yml`) | On `pull_request` and `push` to `main` (runs **3.b** + **3.c** + SARIF upload) |
 ### 3.a Pre-Commit Hook
 Add `quality-gate` to `.pre-commit-config.yaml` in your target repository:
 ```yaml
@@ -98,6 +100,44 @@ To enable the `python-standards` bundle—which automatically loads all **rules*
   ]
 }
 ```
+### 3.e GitHub Actions
+Call the repository's reusable workflow (`.github/workflows/reusable-quality-gate.yml`) or add a standalone `.github/workflows/quality-gate.yml` to run `quality-gate` on pull requests and upload SARIF 2.1.0 results to GitHub Code Scanning:
+```yaml
+# Option 1: Reusable workflow
+jobs:
+  quality-gate:
+    uses: your-org/quality-gate/.github/workflows/reusable-quality-gate.yml@main
+```
+```yaml
+# Option 2: Standalone workflow (.github/workflows/quality-gate.yml)
+name: Quality Gate
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  quality-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install quality-gate
+        run: pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"
+      - name: Run quality-gate
+        run: quality-gate --diff-base origin/main --sarif results.sarif
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: results.sarif
+```
 ## 4. Commit-Time Performance
 The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | Optimization | Scope and Mechanism |
@@ -114,7 +154,9 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner` (AST + unsafe deserialization/`yaml.load`/`load_prompt`/`allowed_objects="all"` + `os.popen` + `orjson` block + secret checks), `DependencySupplyChainScanner` (`uv.lock`/`requirements*.txt`/`pyproject.toml` scan for `orjson<=3.13.0` and `zotero-mcp-server` `0.18.1`/`0.18.2`), `PolicyBundle` (fail-closed JSON policy-as-code with SHA-256 `policy_hash`), and `RuntimeToolPEP` (IPv6/redirect/public-relay SSRF defense, shell `${var@P}`/chaining guard, MCP stdio registration guard, OAuth discovery endpoint pinning, HTTP CSRF header validation, delegated `AgenticRun` escalation guard `validate_agent_run_spec()`, human-auditable `validate_inter_agent_handoff()`, workspace path jail, output secret redaction & Unicode tag/exfil neutralization). |
 | `quality_gate/access_control.py` | `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, impact-tier/taint escalation (`AccessDecision.require_approval`), `sign_approval()`, and TTL/HMAC/nonce-bounded `ApprovalToken` verification (`args_sha256` pinning). |
 | `quality_gate/audit.py` | Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (including `policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` / `export_compliance_evidence()` (`NIST SP 2400-101.ipd`, `EN 18286:2026`, `ISO/IEC 42001`), `extract_otel_context()`, and persistent chain resumption across restarts. |
-| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, and `--sarif`. |
+| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif`, and `--maturity`. |
+| `quality_gate/maturity.py` | `AutonomyMaturityEvaluator` scoring repositories across 8 AMM pillars (Level 1–5). |
+| `quality_gate/standards_validator.py` | Deterministic SQL idempotency (`validate_sql_idempotency()`) and Markdown (`validate_markdown_standards()`, `validate_file()`) validators. |
 | `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`). |
 | `policies/medical_legal_rules.json` and `policies/<context>.json` | Standard JSON rule bundles per context (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`) covering blocked patterns, required disclaimers, PII redaction, and HITL escalation. |
 ### 5.b Enforced Rules and Guardrails
