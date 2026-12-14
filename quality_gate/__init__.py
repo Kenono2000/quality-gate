@@ -11,6 +11,7 @@ from quality_gate.guardrails import (
     StaticPolicyScanner,
     TokenCircuitBreaker,
 )
+from quality_gate.maturity import AutonomyMaturityEvaluator, FactoryReadinessReport
 from quality_gate.pipeline import (
     Finding,
     QualityControlPipeline,
@@ -26,7 +27,9 @@ __all__ = [
     "ApprovalToken",
     "AuditEvent",
     "AuditLogger",
+    "AutonomyMaturityEvaluator",
     "DependencySupplyChainScanner",
+    "FactoryReadinessReport",
     "Finding",
     "GuardrailResult",
     "PolicyBundle",

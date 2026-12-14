@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from quality_gate.guardrails import PolicyBundle
+from quality_gate.maturity import AutonomyMaturityEvaluator
 from quality_gate.pipeline import (
     QualityControlPipeline,
     ScopeGuard,
@@ -117,7 +118,14 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--policy", default=None, help="Path to a JSON PolicyBundle file to pin policy_hash.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
     parser.add_argument("--sarif", action="store_true", help="Emit SARIF 2.1.0 JSON report.")
+    parser.add_argument("--maturity", action="store_true", help="Evaluate Factory.ai AMM repository maturity.")
     args = parser.parse_args(argv)
+
+    if args.maturity:
+        target = Path(args.paths[0]) if args.paths else Path(".")
+        maturity_report = AutonomyMaturityEvaluator.evaluate_repository(target)
+        print(json.dumps(maturity_report.model_dump(), indent=2))
+        return 0 if maturity_report.is_agent_ready else 1
 
     policy_hash = ""
     if args.policy:

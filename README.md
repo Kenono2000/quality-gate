@@ -7,6 +7,7 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
 | **1. Install** (`Python >=3.10`) | Install with optional Python linting | `pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"` |
 | **2. Run on staged files** | Pinned policy bundle and proof attestation | `quality-gate --staged --policy policy.json --prove .pytest_cache/quality_proof.json` |
 | **3. Run in CI** | Diff against base branch and emit SARIF 2.1.0 | `quality-gate --diff-base origin/main --sarif results.sarif` |
+| **4. Repo Maturity** | Score any repo across 8 AMM pillars (Level 1–5) | `quality-gate --maturity .` (or `uv run --project d:\src\quality-gate quality-gate --maturity .` from another repo, or `uv run python -c "import json; from quality_gate import AutonomyMaturityEvaluator; print(json.dumps(AutonomyMaturityEvaluator.evaluate_repository('.').model_dump(), indent=2))"`) |
 ## 2. AI Agent Guardrails (Dec 2026 Safeguards)
 | Safeguard | Component | Behavior |
 | :--- | :--- | :--- |
