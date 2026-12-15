@@ -25,6 +25,17 @@ class AccessDecision:
 
 
 @dataclass(frozen=True)
+class AgentIdentity:
+    """Verifiable persistent non-human agent identity with declared authority bounds (IEEE-USA / NIST AASI)."""
+
+    agent_id: str
+    version: str
+    owner: str
+    max_impact_tier: str = "medium"
+    allowed_tools: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class ApprovalToken:
     """Argument-bound, TTL-bounded, optionally HMAC-signed HITL approval token."""
 
@@ -246,3 +257,27 @@ class RolePolicy:
         if consumed_nonces is not None:
             consumed_nonces.add(token.nonce)
         return True, "HITL approval verified."
+
+    _TIER_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
+
+    @classmethod
+    def verify_agent_authority(
+        cls,
+        identity: Optional[AgentIdentity],
+        *,
+        tool_name: str,
+        impact_tier: str = "low",
+    ) -> tuple[bool, str]:
+        """Enforce persistent agent identity, version/owner lineage, and authority bounds."""
+        if identity is None or not identity.agent_id.strip() or not identity.owner.strip() or not identity.version.strip():
+            return False, "Missing verifiable persistent AgentIdentity (agent_id, version, owner required)."
+        if identity.allowed_tools and tool_name not in identity.allowed_tools:
+            return False, f"Agent '{identity.agent_id}' is not authorized for tool '{tool_name}'."
+        req_rank = cls._TIER_RANK.get((impact_tier or "low").strip().lower(), 99)
+        max_rank = cls._TIER_RANK.get((identity.max_impact_tier or "low").strip().lower(), 0)
+        if req_rank > max_rank:
+            return False, (
+                f"Agent '{identity.agent_id}' impact_tier '{impact_tier}' exceeds "
+                f"max_impact_tier '{identity.max_impact_tier}'."
+            )
+        return True, "Agent authority verified."

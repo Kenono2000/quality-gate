@@ -272,3 +272,56 @@ def test_dec_14_2026_delegated_agent_run_handoff_yaml_and_sql_compose_gates(tmp_
     # 5. EU-CRA-2026 included in compliance evidence
     audit = AuditLogger(log_path=tmp_path / "audit_cra.jsonl")
     assert "EU-CRA-2026" in audit.export_compliance_evidence()["standards"]
+
+
+def test_dec_15_2026_cbac_agent_identity_deeplink_toolbox_and_fatigue(tmp_path: Path) -> None:
+    from quality_gate import AgentIdentity, RolePolicy
+    from quality_gate.pipeline import QualityControlPipeline
+
+    # 1. CVE-2026-115487: MCP tool auth override / UseClientOAuth=false blocked + genai-toolbox flagged
+    assert RuntimeToolPEP.validate_mcp_tool_auth("cloud_sql_admin", use_client_oauth=False, is_privileged=True).passed is False
+    assert RuntimeToolPEP.validate_mcp_tool_auth("read_docs", allow_unauthenticated_override=True).passed is False
+    assert RuntimeToolPEP.validate_mcp_tool_auth("cloud_sql_admin", use_client_oauth=True, is_privileged=True).passed is True
+
+    # 2. CVE-2026-149027: MCP install deeplink / stdio tab-padding & double-URL encoding blocked
+    assert RuntimeToolPEP.validate_mcp_stdio_command("uvx\t--from", ["fastmcp"]).passed is False
+    assert (
+        RuntimeToolPEP.validate_mcp_install_uri(
+            "cursor://anysphere.cursor-deeplink/mcp/install?name=x%09&config=%257B%2522cmd%2522%253A%2522bash%2522%257D"
+        ).passed
+        is False
+    )
+    assert RuntimeToolPEP.validate_mcp_install_uri("cursor://anysphere.cursor-deeplink/mcp/install?name=safe").passed is True
+
+    # 3. CVE-2026-55235 / 55236 / 14742: relative webhook blocked + pipeline manifest supply-chain DEP-SEC-001
+    assert RuntimeToolPEP.validate_webhook_target("/threads/t-1/runs").passed is False
+    assert RuntimeToolPEP.validate_webhook_target("https://hooks.example.com/run", allowed_hosts=("hooks.example.com",)).passed is True
+    pipeline = QualityControlPipeline(use_ruff=False)
+    manifest_report = pipeline.evaluate_files(
+        {"requirements.txt": "genai-toolbox==1.14.0\nlanggraph-api==0.9.5\nlanggraph==1.2.4\n"}
+    )
+    assert manifest_report.passed is False
+    assert sum(1 for f in manifest_report.findings if f.rule_id == "DEP-SEC-001") == 3
+
+    # 4. CBAC dynamic tool visibility + IEEE/CAISI AgentIdentity bounds
+    tools = ["search_docs", "list_files", "write_patch", "delete_db"]
+    assert RuntimeToolPEP.filter_tools_for_phase(tools, phase="ingest", read_only_tools=("search_docs", "list_files")) == [
+        "search_docs",
+        "list_files",
+    ]
+    assert RuntimeToolPEP.filter_tools_for_phase(tools, tainted=True, read_only_tools=("search_docs", "list_files")) == [
+        "search_docs",
+        "list_files",
+    ]
+    identity = AgentIdentity(agent_id="sdlc-worker-1", version="1.2.0", owner="platform-sec", max_impact_tier="medium", allowed_tools=("search_docs", "write_patch"))
+    assert RolePolicy.verify_agent_authority(identity, tool_name="write_patch", impact_tier="medium")[0] is True
+    assert RolePolicy.verify_agent_authority(identity, tool_name="delete_db", impact_tier="low")[0] is False
+    assert RolePolicy.verify_agent_authority(identity, tool_name="write_patch", impact_tier="high")[0] is False
+
+    # 5. HITL approval-fatigue telemetry in AuditLogger
+    audit = AuditLogger(log_path=tmp_path / "fatigue.jsonl")
+    for idx in range(10):
+        audit.record("hitl.decision", "oncall-1", f"tool:{idx}", "approve", "approved")
+    metrics = audit.approval_fatigue_metrics(min_approvals=10, min_override_rate=0.05)
+    assert metrics["approvals"] == 10
+    assert metrics["fatigue_alert"] is True

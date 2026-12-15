@@ -297,6 +297,23 @@ class DependencySupplyChainScanner:
             "Compromised PyPI MCP release (Dec 10, 2026 dropper); pin <=0.18.0 or remove.",
         ),
     }
+    _VULNERABLE_RANGES: Dict[str, Tuple[Tuple[int, ...], Tuple[int, ...], str]] = {
+        "genai-toolbox": (
+            (0, 26, 0),
+            (1, 14, 0),
+            "CVE-2026-115487: unauthenticated privileged MCP tool execution via Authorized()/UseClientOAuth override; upgrade >=1.14.1.",
+        ),
+        "langgraph-api": (
+            (0, 0, 0),
+            (0, 9, 999),
+            "CVE-2026-55235 / CVE-2026-55236: relative webhook loopback auth bypass & incomplete assistant auth; upgrade >=0.10.0.",
+        ),
+        "langgraph": (
+            (0, 0, 0),
+            (1, 2, 4),
+            "CVE-2026-14742: weak hash algorithm in task result cache `_freeze`; upgrade >=1.2.5.",
+        ),
+    }
     _UV_BLOCK_RE = re.compile(
         r'\[\[package\]\]\s+name\s*=\s*"([^"]+)"\s+version\s*=\s*"([^"]+)"',
         re.MULTILINE,
@@ -329,6 +346,11 @@ class DependencySupplyChainScanner:
             bad_vers, reason = cls._COMPROMISED_VERSIONS[norm]
             if version.strip() in bad_vers:
                 return f"{source}: Compromised package '{norm}=={version}': {reason}"
+        if norm in cls._VULNERABLE_RANGES and version:
+            min_v, max_v, reason = cls._VULNERABLE_RANGES[norm]
+            parsed_v = cls._parse_version_tuple(version)
+            if parsed_v and min_v <= parsed_v <= max_v:
+                return f"{source}: Vulnerable package '{norm}=={version}': {reason}"
         return None
 
     @classmethod
@@ -677,8 +699,10 @@ class RuntimeToolPEP:
         cmd = str(command or "").strip()
         if not cmd:
             return GuardrailResult(passed=False, violations=["Empty MCP stdio command is not allowed."], audit_summary="MCP stdio rejected.")
-        if any(ch in cmd for ch in ("\x00", ";", "&", "|", "`", "$", "\r", "\n")):
-            violations.append(f"Blocked shell metacharacters in MCP stdio command '{cmd}'.")
+        if any(ch in cmd for ch in ("\x00", "\t", "\v", "\f", ";", "&", "|", "`", "$", "\r", "\n")):
+            violations.append(f"Blocked shell/tab metacharacters in MCP stdio command '{cmd}' (CVE-2026-149027).")
+        if "%25" in cmd.lower() or "mcp/install" in cmd.lower():
+            violations.append(f"Blocked double-encoded or deeplink-smuggled MCP stdio command '{cmd}' (CVE-2026-149027).")
         exe_name = os.path.basename(cmd.replace("\\", "/")).lower()
         if exe_name in cls._STDIO_SHELL_EXECUTABLES:
             violations.append(
@@ -690,8 +714,11 @@ class RuntimeToolPEP:
                 violations.append(f"Blocked unallowlisted MCP stdio executable '{exe_name}'.")
         for raw_arg in args or ():
             arg = str(raw_arg or "")
-            if "\x00" in arg or not cls.validate_shell_command(arg).passed:
-                violations.append(f"Blocked unsafe shell expression in MCP stdio arg '{arg}' (CVE-2026-105697).")
+            if "\x00" in arg or any(ch in arg for ch in ("\t", "\v", "\f")) or not cls.validate_shell_command(arg).passed:
+                violations.append(f"Blocked unsafe shell or tab-padded expression in MCP stdio arg '{arg}' (CVE-2026-105697 / CVE-2026-149027).")
+                break
+            if "%25" in arg.lower():
+                violations.append(f"Blocked double-URL-encoded MCP stdio arg '{arg}' (CVE-2026-149027).")
                 break
             if arg.strip().lower() in cls._STDIO_INLINE_EVAL_FLAGS and exe_name in {
                 "python", "python3", "python.exe", "node", "nodejs", "node.exe", "perl", "ruby",
@@ -859,6 +886,89 @@ class RuntimeToolPEP:
             violations=violations,
             audit_summary=f"Validated inter-agent handoff: {len(violations)} violation(s).",
         )
+
+    @classmethod
+    def validate_mcp_install_uri(cls, uri: str) -> GuardrailResult:
+        """Block UI-misrepresentation MCP install deeplinks (`CVE-2026-149027` / CWE-451)."""
+        raw = str(uri or "")
+        violations: List[str] = []
+        if not raw.strip():
+            return GuardrailResult(passed=False, violations=["Empty MCP install URI is not allowed."], audit_summary="MCP install URI rejected.")
+        lower_raw = raw.lower()
+        if any(ch in raw for ch in ("\t", "\v", "\f", "\r", "\n", "\x00")) or "%09" in lower_raw:
+            violations.append("Blocked tab/control-character UI padding in MCP install URI (CVE-2026-149027).")
+        if "%25" in lower_raw:
+            violations.append("Blocked double-URL-encoded payload in MCP install URI (CVE-2026-149027).")
+        decoded_once = unquote(raw)
+        if any(ch in decoded_once for ch in ("\t", "\v", "\f", "\r", "\n", "\x00")):
+            violations.append("Blocked URL-encoded tab/control padding in MCP install URI (CVE-2026-149027).")
+        parsed = urlsplit(raw)
+        if parsed.query and re.search(r"(?:cursor|vscode|vscode-insiders|mcp)://|mcp/install", unquote(parsed.query), re.IGNORECASE):
+            violations.append("Blocked nested deeplink URI inside MCP install query (CVE-2026-149027).")
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated MCP install URI: {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_mcp_tool_auth(
+        cls,
+        tool_name: str,
+        *,
+        use_client_oauth: bool = True,
+        allow_unauthenticated_override: bool = False,
+        is_privileged: bool = True,
+    ) -> GuardrailResult:
+        """Enforce fail-closed auth on MCP tools against per-tool auth bypasses (CVE-2026-115487)."""
+        violations: List[str] = []
+        if allow_unauthenticated_override:
+            violations.append(
+                f"Blocked unauthenticated tool override on MCP tool '{tool_name}' (CVE-2026-115487)."
+            )
+        if not use_client_oauth and is_privileged:
+            violations.append(
+                f"Blocked UseClientOAuth=false on privileged MCP tool '{tool_name}' (CVE-2026-115487)."
+            )
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Validated MCP tool auth '{tool_name}': {len(violations)} violation(s).",
+        )
+
+    @classmethod
+    def validate_webhook_target(
+        cls,
+        target_url: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+    ) -> GuardrailResult:
+        """Enforce absolute HTTPS webhook targets to prevent relative loopback auth bypasses (CVE-2026-55235)."""
+        raw = str(target_url or "").strip()
+        if not raw:
+            return GuardrailResult(passed=False, violations=["Empty webhook target URL is not allowed (CVE-2026-55235)."], audit_summary="Webhook rejected.")
+        if raw.startswith(("/", "\\")):
+            return GuardrailResult(passed=False, violations=[f"Blocked relative/loopback webhook target '{raw}' (CVE-2026-55235)."], audit_summary="Webhook rejected.")
+        parsed = urlsplit(raw)
+        if parsed.scheme.lower() != "https" or not parsed.netloc:
+            return GuardrailResult(passed=False, violations=[f"Webhook target must be an absolute https:// URL (got '{raw}', CVE-2026-55235)."], audit_summary="Webhook rejected.")
+        return cls.validate_url(raw, allowed_hosts=allowed_hosts)
+
+    @classmethod
+    def filter_tools_for_phase(
+        cls,
+        tools: Sequence[str],
+        *,
+        phase: str = "execute",
+        tainted: bool = False,
+        read_only_tools: Sequence[str] = (),
+    ) -> List[str]:
+        """Capability-Based Access Control: strip write/exfil tools during untrusted ingestion or taint."""
+        norm_phase = (phase or "execute").strip().lower()
+        if not tainted and norm_phase not in {"ingest", "untrusted_read", "retrieval"}:
+            return list(tools)
+        ro_set = {t.strip() for t in read_only_tools if t and t.strip()}
+        return [t for t in tools if t in ro_set]
 
     @classmethod
     def sanitize_output(cls, text: str) -> Tuple[str, List[str]]:

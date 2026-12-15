@@ -279,6 +279,21 @@ class AuditLogger:
             overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
             return {"total_events": total, "human_overrides": overrides}
 
+    def approval_fatigue_metrics(self, *, min_approvals: int = 10, min_override_rate: float = 0.05) -> Dict[str, Any]:
+        """Detect potential HITL rubber-stamping / approval fatigue across recorded decisions."""
+        with self._lock:
+            approvals = sum(1 for ev in self._events if ev.outcome in {"approved", "allowed"})
+            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
+            total_decisions = approvals + overrides
+            override_rate = round(overrides / total_decisions, 4) if total_decisions else 0.0
+            fatigue_alert = approvals >= min_approvals and override_rate < min_override_rate
+            return {
+                "approvals": approvals,
+                "human_overrides": overrides,
+                "override_rate": override_rate,
+                "fatigue_alert": fatigue_alert,
+            }
+
     def export_compliance_evidence(self) -> Dict[str, Any]:
         """Export tamper-evident decision & policy provenance summary (EN 18286 / ISO 42001 / NIST SP 2400)."""
         chain_valid = self.verify_chain() and self.verify_file()

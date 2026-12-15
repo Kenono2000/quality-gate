@@ -17,6 +17,7 @@ from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
+from quality_gate.guardrails import DependencySupplyChainScanner
 from quality_gate.standards_validator import validate_compose_security, validate_sql_security
 
 
@@ -396,6 +397,12 @@ def _evaluate_single_file(
             for err in validate_compose_security(content, path):
                 per_findings.append(
                     Finding(rule_id="COMPOSE-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
+                )
+        elif norm_name == "uv.lock" or norm_name == "pyproject.toml" or (norm_name.startswith("requirements") and norm_name.endswith(".txt")):
+            dep_res = DependencySupplyChainScanner.scan_manifest(content, path)
+            for err in dep_res.violations:
+                per_findings.append(
+                    Finding(rule_id="DEP-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
                 )
 
     return per_findings, suppressions, lang, is_hunked
