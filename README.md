@@ -220,6 +220,48 @@ The `.agents/plugins/python-standards/` directory packages reusable Antigravity 
 | :--- | :--- |
 | **Registration** | Sibling repositories (such as `D:\src\enterprise-rag-pgvector-rbac`) register the plugin via `.agents/plugins.json` pointing to `../quality-gate/.agents/plugins/python-standards`, or copy/symlink it into `~/.gemini/config/plugins/`. |
 | **Updates** | Pull updates via `git -C D:\src\quality-gate pull`, or use a git submodule / `uv` git dependency for portable CI environments. |
+| **CI & Auto-Update** | Use `Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main` in `.github/workflows/quality-gate.yml` for latest `main` on every `push`/`pull_request`, and `pre-commit autoupdate --bleeding-edge` in `.github/workflows/pre-commit-autoupdate.yml` to resolve `rev: main` to the latest SHA via PR. |
+| **Cache & Refresh (PowerShell)** | `pre-commit clean` (or `.\.venv\Scripts\pre-commit.exe clean` / `uvx pre-commit clean`) clears the cache so the next `git commit` or `pre-commit run` freshly clones `main`. Refresh/run manually with `pre-commit autoupdate --bleeding-edge`, `pre-commit run --all-files`, or `uvx --from git+https://github.com/Kenono2000/quality-gate@main quality-gate`. |
+| **Version & SHA Check (PowerShell)** | Installed package: `.\.venv\Scripts\python.exe -m pip show quality-gate` (or `quality-gate --version`). Cached `pre-commit` SHA: `Get-ChildItem "$env:USERPROFILE\.cache\pre-commit\repo*" -Directory \| ForEach-Object { $r = git -C $_.FullName remote get-url origin 2>$null; if ($r -like "*quality-gate*") { "$r -> $(git -C $_.FullName log -1 --oneline)" } }`. |
+### 7.d Quality Gate and Pre-Commit Notes
+**GitHub Actions Workflows**
+- `pre-commit-autoupdate.yml`: Runs every Monday at 09:00 UTC (`0 9 * * 1`) or manually via `workflow_dispatch`. Updated to `pre-commit autoupdate --bleeding-edge` so `rev: main` in `.pre-commit-config.yaml` resolves to the latest commit SHA and opens a PR on `pre-commit-autoupdate`.
+- `quality-gate.yml`: Uses `Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main` on every `push` and `pull_request`, ensuring CI always runs the latest `main`.
+**How `pre-commit clean` Works**
+- Running `pre-commit clean` clears the local hook cache.
+- On the next `git commit` or `pre-commit run`, `pre-commit` will freshly clone `https://github.com/Kenono2000/quality-gate` at the latest `main` commit, rebuild the hook environment, and reuse it for subsequent runs.
+**Clear `pre-commit` Cache (PowerShell)**
+```powershell
+pre-commit clean
+# Or via .venv / uvx:
+.\.venv\Scripts\pre-commit.exe clean
+uvx pre-commit clean
+```
+**Update Hooks & Run Manually (PowerShell)**
+```powershell
+# Update rev: main to latest commit SHA
+pre-commit autoupdate --bleeding-edge
+# Run all hooks across all files
+pre-commit run --all-files
+# Run latest quality-gate directly from GitHub without cache
+uvx --from git+https://github.com/Kenono2000/quality-gate@main quality-gate
+```
+**Check Local `quality-gate` Version (PowerShell)**
+```powershell
+# Installed Python package version
+.\.venv\Scripts\python.exe -m pip show quality-gate
+# Or if on PATH:
+quality-gate --version
+```
+**Check Cached `pre-commit` Commit SHA (PowerShell)**
+```powershell
+Get-ChildItem "$env:USERPROFILE\.cache\pre-commit\repo*" -Directory | ForEach-Object {
+    $remote = git -C $_.FullName remote get-url origin 2>$null
+    if ($remote -like "*quality-gate*") {
+        Write-Output "$remote -> $(git -C $_.FullName log -1 --oneline)"
+    }
+}
+```
 ## 8. Testing Guide
 ### 8.a Commands and Expected Results
 Requires Python `>=3.10` (checkout uses 3.12.14) with `.venv` at `D:\src\quality-gate\.venv` (`pytest`, `ruff`, `quality-gate` installed). Use `uv run --with ruff` / `uv run --with pytest` as a fallback if `.venv\Scripts\python.exe` is locked. All tests are deterministic and offline.
