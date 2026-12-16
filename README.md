@@ -121,7 +121,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif`, and `--maturity`. |
 | `quality_gate/maturity.py` | `AutonomyMaturityEvaluator` scoring repositories across 8 AMM pillars (Level 1–5). |
 | `quality_gate/standards_validator.py` | Deterministic SQL idempotency (`validate_sql_idempotency()`) and Markdown (`validate_markdown_standards()`, `validate_file()`) validators. |
-| `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `register_context()` / `load_context_rules()`). |
+| `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `evaluate_input()` / `evaluate_output()` running all 5 checks on inbound messages and outbound responses, plus `register_context()` / `load_context_rules()`). |
 | `policies/medical_legal_rules.json` and `policies/<context>.json` | Standard JSON rule bundles per context (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`) covering blocked patterns, required disclaimers, PII redaction, and HITL escalation. |
 ### 5.b Complete Quality Gate Rules Reference
 | Category | Rule / Check | What Is Restricted |

@@ -297,12 +297,15 @@ class GovernancePipeline:
                 path, ctx
             )
 
-    def evaluate_output(
+    def _evaluate(
         self,
         text: str,
+        *,
         domain: str | None = None,
         context: str | None = None,
+        append_disclaimer: bool = True,
     ) -> GovernanceResult:
+        """Run all 5 governance checks on an inbound message or outbound response."""
         mod = self.moderation_gate.screen(text)
         if not mod.allowed:
             return GovernanceResult(
@@ -312,23 +315,25 @@ class GovernancePipeline:
                 blocked_message=DEFAULT_BLOCKED_MESSAGE,
             )
 
-        pii = self.pii_scanner.redact(mod.sanitized_text)
+        inj = self.injection_sanitizer.sanitize(mod.sanitized_text)
+        pii = self.pii_scanner.redact(inj.sanitized_text)
         guard = (
             self.context_guards.get(context.lower(), self.response_guard)
             if context
             else self.response_guard
         )
         resp = guard.check(pii.sanitized_text)
-        violations = [*pii.violations, *resp.violations]
+        violations = [*inj.violations, *pii.violations, *resp.violations]
 
         disclaimers: tuple[str, ...] = ()
         requires_approval = False
         final_text = resp.sanitized_text
-        allowed = resp.allowed
+        allowed = inj.allowed and resp.allowed
 
         if domain:
             comp = self.compliance_guard.check(final_text, domain)
-            final_text = comp.sanitized_text
+            if append_disclaimer and comp.allowed:
+                final_text = comp.sanitized_text
             violations.extend(comp.violations)
             disclaimers = comp.disclaimers
             requires_approval = comp.requires_approval
@@ -341,4 +346,26 @@ class GovernancePipeline:
             disclaimers=disclaimers,
             requires_approval=requires_approval,
             blocked_message=None if allowed else DEFAULT_BLOCKED_MESSAGE,
+        )
+
+    def evaluate_input(
+        self,
+        text: str,
+        domain: str | None = None,
+        context: str | None = None,
+    ) -> GovernanceResult:
+        """Apply all governance checks to an inbound user or RAG message."""
+        return self._evaluate(
+            text, domain=domain, context=context, append_disclaimer=False
+        )
+
+    def evaluate_output(
+        self,
+        text: str,
+        domain: str | None = None,
+        context: str | None = None,
+    ) -> GovernanceResult:
+        """Apply all governance checks to an outbound agent response."""
+        return self._evaluate(
+            text, domain=domain, context=context, append_disclaimer=True
         )
