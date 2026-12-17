@@ -4,7 +4,7 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
 ## 1. Quick Start
 | Step | Description | Command |
 | :--- | :--- | :--- |
-| **1. Install** (`Python >=3.10`) | Install with optional Python linting | `pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"` |
+| **1. Install** (`Python >=3.10`) | Install with optional Python linting | `pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git"` |
 | **2. Run on staged files** | Pinned policy bundle, anti-suppression, and proof attestation | `quality-gate --staged --strict-allow --policy policy.json --prove .pytest_cache/quality_proof.json` |
 | **3. Run in CI** | Diff against base branch and emit SARIF 2.1.0 | `quality-gate --diff-base origin/main --strict-allow --sarif results.sarif` |
 | **4. Pre-write agent check** | Validate proposed patch from stdin before disk write | `quality-gate --stdin --stdin-path app/auth.py --strict-allow --json` |
@@ -37,7 +37,7 @@ All setup steps below are **optional and modular**—adopt any subset:
 Add `quality-gate` to `.pre-commit-config.yaml` in your target repository:
 ```yaml
 repos:
-  - repo: https://github.com/your-org/quality-gate
+  - repo: https://github.com/Kenono2000/quality-gate
     rev: v0.1.0
     hooks:
       - id: quality-gate
@@ -70,7 +70,7 @@ Call the repository's reusable workflow (`.github/workflows/reusable-quality-gat
 # Option 1: Reusable workflow
 jobs:
   quality-gate:
-    uses: your-org/quality-gate/.github/workflows/reusable-quality-gate.yml@main
+    uses: Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main
 ```
 ```yaml
 # Option 2: Standalone workflow (.github/workflows/quality-gate.yml)
@@ -86,14 +86,14 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install quality-gate
-        run: pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"
+        run: pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git"
       - name: Run quality-gate
         run: quality-gate --diff-base origin/main --sarif results.sarif
       - name: Upload SARIF
@@ -162,7 +162,20 @@ Minimal `policy.json` bundle:
   "deny_by_default": true
 }
 ```
+### 5.d Language Coverage and Analyzer Roadmap
+Universal checks (secret scanning, merge conflict markers, `SUPPRESS-001`, `ScopeGuard`, `SQL-SEC-001`, `COMPOSE-SEC-001`, and `DEP-SEC-001`) run on **all** text and source files regardless of extension. Language-specific static analyzers:
+| Stack | Current Coverage (Live) | Planned Analyzer Roadmap |
+| :--- | :--- | :--- |
+| **Python (`.py`)** | AST unsafe-sink/alias scanner + `ruff check --select E,W,F,I,B,S` | Expand taint-flow checks across async framework sinks |
+| **TypeScript / JS (`.ts`, `.tsx`, `.js`, `.jsx`)** | Universal checks + `eval()` sink detection | `tsc --noEmit` type-gate & `eslint` security plugin hook |
+| **Dart / Flutter (`.dart`)** | Universal checks + `dart analyze` subprocess hook | Custom AST/lint rule parity for Flutter secrets |
+| **C# / .NET (`.cs`, `.csproj`)** | Universal secret, conflict, SQL, Compose, and scope checks | `dotnet format --verify-no-changes` & Roslyn security analyzers |
+| **Go (`.go`, `go.mod`)** | Universal secret, conflict, SQL, Compose, and scope checks | `go vet`, `staticcheck`, & `gosec` subprocess hooks |
 ## 6. AI Agent Guardrail Design and Governance
+| Execution Tier | Status | Components |
+| :--- | :--- | :--- |
+| **Implemented & Active Today** | **Live** | `quality_gate/pipeline.py`, `guardrails.py`, `access_control.py`, `audit.py`, `governance.py`, `maturity.py`, `standards_validator.py`, `cli.py` |
+| **Architectural Spec (6.a / 6.d)** | **Planned (Not Yet Implemented)** | `agent_worker.py`, `broker.py`, `proxy.py`, `guardrail_addon.py`, MCP Broker Mode, and Section 6.d hardening proposals |
 ### 6.a Planned Sandbox and Proxy Architecture
 > [!NOTE]
 > **Status: Planned (Not Yet Implemented).** `broker.py`, `proxy.py`, `guardrail_addon.py`, `agent_worker.py`, and MCP Broker Mode are target design specifications and do not exist in the codebase yet.
