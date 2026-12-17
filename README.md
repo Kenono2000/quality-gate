@@ -5,9 +5,10 @@ Centralized multi-language pre-commit, CI, and AI-agent runtime guardrail toolki
 | Step | Description | Command |
 | :--- | :--- | :--- |
 | **1. Install** (`Python >=3.10`) | Install with optional Python linting | `pip install "quality-gate[python] @ git+https://github.com/your-org/quality-gate.git"` |
-| **2. Run on staged files** | Pinned policy bundle and proof attestation | `quality-gate --staged --policy policy.json --prove .pytest_cache/quality_proof.json` |
-| **3. Run in CI** | Diff against base branch and emit SARIF 2.1.0 | `quality-gate --diff-base origin/main --sarif results.sarif` |
-| **4. Repo Maturity** | Score any repo across 8 AMM pillars (Level 1–5) | `quality-gate --maturity .` (or `uv run --project d:\src\quality-gate quality-gate --maturity .` from another repo, or `uv run python -c "import json; from quality_gate import AutonomyMaturityEvaluator; print(json.dumps(AutonomyMaturityEvaluator.evaluate_repository('.').model_dump(), indent=2))"`) |
+| **2. Run on staged files** | Pinned policy bundle, anti-suppression, and proof attestation | `quality-gate --staged --strict-allow --policy policy.json --prove .pytest_cache/quality_proof.json` |
+| **3. Run in CI** | Diff against base branch and emit SARIF 2.1.0 | `quality-gate --diff-base origin/main --strict-allow --sarif results.sarif` |
+| **4. Pre-write agent check** | Validate proposed patch from stdin before disk write | `quality-gate --stdin --stdin-path app/auth.py --strict-allow --json` |
+| **5. Repo Maturity** | Score any repo across 8 AMM pillars (Level 1–5) | `quality-gate --maturity .` (or `uv run --project d:\src\quality-gate quality-gate --maturity .` from another repo, or `uv run python -c "import json; from quality_gate import AutonomyMaturityEvaluator; print(json.dumps(AutonomyMaturityEvaluator.evaluate_repository('.').model_dump(), indent=2))"`) |
 ## 2. AI Agent Guardrails
 | Safeguard | Component | Behavior |
 | :--- | :--- | :--- |
@@ -114,11 +115,11 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 ### 5.a Implemented Modules
 | Module / Path | Purpose |
 | :--- | :--- |
-| `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, `SQL-SEC-001` (`COPY FROM/TO PROGRAM`), `COMPOSE-SEC-001` (exposed Compose DB ports/passwords), `DEP-SEC-001` (manifest supply-chain CVE scan plus policy `blocked_packages` / `deny_by_default` enforcement), Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
+| `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, `SUPPRESS-001` (`strict_allow`), `SQL-SEC-001` (`COPY FROM/TO PROGRAM`), `COMPOSE-SEC-001` (exposed Compose DB ports/passwords), `DEP-SEC-001` (manifest supply-chain CVE scan plus policy `blocked_packages` / `deny_by_default` enforcement), Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
 | `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), alias-aware `StaticPolicyScanner`, `DependencySupplyChainScanner`, `PolicyBundle` (fail-closed JSON with SHA-256 `policy_hash`, `blocked_packages`, `deny_by_default`), and `RuntimeToolPEP` (SSRF/relay, shell/MCP/OAuth/CSRF, CBAC `filter_tools_for_phase()`, delegated run/handoff, workspace path jail, output redaction). |
 | `quality_gate/access_control.py` | `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, `AgentIdentity` + `verify_agent_authority()` non-human identity bounds, impact-tier/taint escalation (`AccessDecision.require_approval`), `sign_approval()`, and TTL/HMAC/nonce-bounded `ApprovalToken` verification (`args_sha256` pinning). |
 | `quality_gate/audit.py` | Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (`policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` / `approval_fatigue_metrics()` / `export_compliance_evidence()`, `extract_otel_context()`, and persistent chain resumption. |
-| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif [PATH]`, and `--maturity`. |
+| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--stdin` / `--stdin-path`, `--strict-allow`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif [PATH]`, and `--maturity`. |
 | `quality_gate/maturity.py` | `AutonomyMaturityEvaluator` scoring repositories across 8 AMM pillars (Level 1–5) from measured repository signals (lint/type/format config, build files, tests, docs, devcontainer/sandbox, observability, security automation). |
 | `quality_gate/standards_validator.py` | Deterministic SQL idempotency (`validate_sql_idempotency()`) and Markdown (`validate_markdown_standards()`, `validate_file()`) validators. |
 | `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `evaluate_input()` / `evaluate_output()` running all 5 checks on inbound messages and outbound responses, plus `register_context()` / `load_context_rules()`). |
@@ -130,7 +131,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **AST & Code** | Unsafe Deserialization & Sinks | `pickle`, `dill`, `torch.load` without `weights_only=True`, `yaml.load` without `SafeLoader`, `os.popen()`, `load_prompt()` (`CVE-2026-34070`), `allowed_objects="all"` (`CVE-2026-44843`) |
 | **SQL & Compose** | `SQL-SEC-001` / `COMPOSE-SEC-001` | PostgreSQL `COPY FROM/TO PROGRAM`, untrusted PLs, and un-loopbacked DB/cache Compose ports with hardcoded passwords (`CVE-2026-150649`) |
 | **Delegation & Handoff** | `RuntimeToolPEP` | Non-admin `secret_refs`, unpinned `skills_images`, unallowlisted `mcp_endpoints` (`CVE-2026-150496`), unallowlisted peer agents (`ASI10`), and opaque non-auditable handoff blobs (`ASI07`) |
-| **Secrets & Git** | Secret & Conflict Scan | Hardcoded credentials/API keys and unresolved merge conflict markers |
+| **Secrets & Git** | Secret, Conflict & Suppression | Hardcoded credentials/API keys, unresolved merge conflict markers, and (`--strict-allow`) `SUPPRESS-001` blocking newly added `quality-gate:allow` / `gitleaks:allow` bypasses |
 | **Scope & Lint** | `ScopeGuard` / Linters | Edits outside `--allow-prefix`; Ruff (Python) & Dart lint violations |
 | **Runtime PEP** | SSRF & Path Jail | Private/loopback/IPv6/redirect SSRF; paths outside workspace root |
 | **Runtime PEP** | Output Sanitization | Leaked secrets and invisible Unicode tag/exfiltration characters |
@@ -228,12 +229,17 @@ The `.agents/plugins/python-standards/` directory packages reusable Antigravity 
 | **CI & Auto-Update** | `quality-gate.yml` invokes `Kenono2000/quality-gate/.github/workflows/reusable-quality-gate.yml@main` on `push`/`pull_request`; `pre-commit-autoupdate.yml` runs Mondays at `09:00 UTC` (`0 9 * * 1`) with `pre-commit autoupdate --bleeding-edge` to resolve `rev: main` to the latest SHA via PR. |
 | **Cache & Refresh (PowerShell)** | `pre-commit clean` (or `.\.venv\Scripts\pre-commit.exe clean` / `uvx pre-commit clean`) clears the hook cache so the next `git commit` or `pre-commit run` freshly clones `main`. Run manually with `pre-commit autoupdate --bleeding-edge`, `pre-commit run --all-files`, or `uvx --from git+https://github.com/Kenono2000/quality-gate@main quality-gate`. |
 | **Version & SHA Check (PowerShell)** | Installed package: `.\.venv\Scripts\python.exe -m pip show quality-gate` (or `quality-gate --version`). Cached `pre-commit` SHA: `Get-ChildItem "$env:USERPROFILE\.cache\pre-commit\repo*" -Directory \| ForEach-Object { $r = git -C $_.FullName remote get-url origin 2>$null; if ($r -like "*quality-gate*") { "$r -> $(git -C $_.FullName log -1 --oneline)" } }`. |
+### 7.c Cross-Repo Dogfooding Evidence
+| Consumer Repository | Integration Surface | Enforced Controls & Artifacts |
+| :--- | :--- | :--- |
+| **`enterprise-rag-pgvector-rbac`** | `.pre-commit-config.yaml` (`Kenono2000/quality-gate`), `.agents/plugins.json`, `streamlit_app.py` | Pre-commit secret/AST/Ruff gate on every commit, `PostToolUse` Ruff hook on Python edits, runtime `GovernancePipeline` delegation, and `--prove` / SARIF 2.1.0 CI compatibility. |
+| **Shared `python-standards` Plugin** | `.agents/plugins/python-standards/` (`hooks.json`, `rules/AGENTS.md`) | Enforces `ruff check --select E,W,F,I,B,S`, idempotent `schema.sql`, MDHero-safe Markdown, and `api-template` fail-closed auth (`REQUIRE_GOOGLE_AUTH=true`). |
 ## 8. Testing and Reference Guides
 ### 8.a Commands and Expected Results
 | Check | Command | Pass Criteria |
 | :--- | :--- | :--- |
 | **Environment** | Python `>=3.10` (`3.12.14` in `.venv`), `uv run --with ruff` / `uv run --with pytest` fallback if locked | Deterministic, offline suite |
-| **Full pytest suite** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/ -q` | 56/56 passed, exit `0` |
+| **Full pytest suite** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/ -q` | 60/60 passed, exit `0` |
 | **Ruff lint (`E,W,F,I,B,S`)** | `D:\src\quality-gate\.venv\Scripts\ruff.exe check --select E,W,F,I,B,S quality_gate/ tests/` | Exit `0` when clean |
 | **Standards validator** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/test_standards_validator.py -v` | `[]` on valid SQL/MD; flags `DROP TABLE`, `<a id=...>`, `file:///` |
 | **CLI proof attestation** | `D:\src\quality-gate\.venv\Scripts\quality-gate.exe quality_gate\standards_validator.py --no-ruff --prove .pytest_cache/quality_proof.json` | Exit `0`, `proof.json` has `passed: true` |

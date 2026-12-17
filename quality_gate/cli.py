@@ -114,6 +114,21 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--diff-base", default=None, help="Inspect files changed since base git ref.")
     parser.add_argument("--allow-prefix", action="append", default=[], help="Restrict edits to allowed path prefixes.")
     parser.add_argument("--no-ruff", action="store_true", help="Skip Ruff checks for Python files.")
+    parser.add_argument(
+        "--strict-allow",
+        action="store_true",
+        help="Block inline suppression directives (quality-gate:allow / gitleaks:allow) in inspected lines.",
+    )
+    parser.add_argument(
+        "--stdin",
+        action="store_true",
+        help="Read proposed file content from stdin for pre-write agent patch validation.",
+    )
+    parser.add_argument(
+        "--stdin-path",
+        default=None,
+        help="Virtual file path for --stdin mode (defaults to first positional path or 'stdin.py').",
+    )
     parser.add_argument("--prove", default=None, help="Write verifiable QualityProofAttestation JSON to this path.")
     parser.add_argument("--policy", default=None, help="Path to a JSON PolicyBundle file to pin policy_hash.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
@@ -145,27 +160,33 @@ def main(argv: List[str] | None = None) -> int:
         policy_hash = policy.policy_hash
 
     target_paths = list(args.paths)
-    if args.staged or args.commit or args.diff_base:
-        target_paths.extend(git_changed_files(staged=args.staged, commit=args.commit, diff_base=args.diff_base))
-
-    if not target_paths:
-        print("No target files specified or staged.")
-        return 0
-
-    # Map each target file to its changed hunk ranges when operating on a git scope.
-    # When no git scope is given, every file is inspected in full (empty hunk list).
     file_hunks: Dict[str, List[tuple[int, int]]] = {}
-    if args.staged or args.commit or args.diff_base:
-        for path in target_paths:
-            file_hunks[path] = git_diff_hunks(
-                path, staged=args.staged, commit=args.commit, diff_base=args.diff_base
-            )
+    if args.stdin:
+        virtual_path = args.stdin_path or (target_paths[0] if target_paths else "stdin.py")
+        files = {virtual_path: sys.stdin.read()}
+    else:
+        if args.staged or args.commit or args.diff_base:
+            target_paths.extend(git_changed_files(staged=args.staged, commit=args.commit, diff_base=args.diff_base))
 
-    files = collect_files(target_paths)
+        if not target_paths:
+            print("No target files specified or staged.")
+            return 0
+
+        # Map each target file to its changed hunk ranges when operating on a git scope.
+        # When no git scope is given, every file is inspected in full (empty hunk list).
+        if args.staged or args.commit or args.diff_base:
+            for path in target_paths:
+                file_hunks[path] = git_diff_hunks(
+                    path, staged=args.staged, commit=args.commit, diff_base=args.diff_base
+                )
+
+        files = collect_files(target_paths)
+
     pipeline = QualityControlPipeline(
         scope_guard=ScopeGuard(allowed_prefixes=args.allow_prefix or None),
-        use_ruff=not args.no_ruff,
+        use_ruff=(not args.no_ruff) and (not args.stdin),
         policy=policy,
+        strict_allow=args.strict_allow,
     )
     report = pipeline.evaluate_files(files, file_hunks=file_hunks)
 

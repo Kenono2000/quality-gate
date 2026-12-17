@@ -303,3 +303,67 @@ def test_whole_file_scan_reports_every_secret_line():
     report = pipeline.evaluate_files({"config.py": content})
     secret_findings = [f for f in report.findings if f.rule_id == "SEC-001"]
     assert [f.line for f in secret_findings] == [1, 3]
+
+
+def test_strict_allow_blocks_inline_suppressions_and_secrets():
+    pipeline = QualityControlPipeline(use_ruff=False, strict_allow=True)
+    report = pipeline.evaluate_files(
+        {
+            "d.py": "api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\n",
+            "e.py": "# gitleaks:allow\n",
+        }
+    )
+    assert report.passed is False
+    rule_ids = {f.rule_id for f in report.findings}
+    assert "SUPPRESS-001" in rule_ids
+    assert "SEC-005" in rule_ids
+
+
+def test_strict_allow_diff_mode_only_flags_touched_hunks(tmp_path: Path):
+    repo = _init_git_repo(tmp_path)
+    target = repo / "config.py"
+    target.write_text("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = True\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    subprocess.run(["git", "commit", "-m", "legacy allow"], cwd=repo, capture_output=True, check=True)
+
+    # Touch only line 2; legacy suppression on line 1 is untouched
+    target.write_text("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = False\n", encoding="utf-8")
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    hunks = git_diff_hunks(str(target), staged=True)
+    pipeline = QualityControlPipeline(use_ruff=False, strict_allow=True)
+    clean_report = pipeline.evaluate_files({str(target): target.read_text(encoding="utf-8")}, file_hunks={str(target): hunks})
+    assert clean_report.passed is True
+
+    # Now add a new suppression on line 2
+    target.write_text(
+        "api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\n# quality-gate:allow\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
+    hunks2 = git_diff_hunks(str(target), staged=True)
+    bad_report = pipeline.evaluate_files({str(target): target.read_text(encoding="utf-8")}, file_hunks={str(target): hunks2})
+    assert bad_report.passed is False
+    assert any(f.rule_id == "SUPPRESS-001" and f.line == 2 for f in bad_report.findings)
+
+
+def test_cli_stdin_validates_without_disk_write(monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("const x = eval('1+1');\n"))
+    rc = main(["--stdin", "--stdin-path", "web/patch.ts", "--json"])
+    assert rc == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["passed"] is False
+    assert payload["findings"][0]["rule_id"] == "JS-001"
+    assert payload["findings"][0]["path"] == "web/patch.ts"
+
+
+def test_cli_stdin_with_strict_allow_blocks_suppression(monkeypatch, capsys):
+    import io
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\n"))
+    rc = main(["--stdin", "--stdin-path", "app/auth.py", "--strict-allow", "--json"])
+    assert rc == 1
+    payload = json.loads(capsys.readouterr().out)
+    rule_ids = {f["rule_id"] for f in payload["findings"]}
+    assert {"SUPPRESS-001", "SEC-005"} <= rule_ids

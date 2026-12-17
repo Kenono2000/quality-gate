@@ -203,6 +203,7 @@ def _check_universal(
     path: str,
     content: str,
     hunks: List[tuple[int, int]] | None = None,
+    strict_allow: bool = False,
 ) -> tuple[List[Finding], int]:
     findings: List[Finding] = []
     suppressions = 0
@@ -243,10 +244,23 @@ def _check_universal(
 
     for line_no in line_numbers:
         line = lines[line_no - 1]
+        has_allow = bool(ALLOW_INLINE_RE.search(line))
+        if strict_allow and has_allow:
+            msg = "Inline suppression directive ('quality-gate:allow' / 'gitleaks:allow') is disallowed under --strict-allow."
+            findings.append(
+                Finding(
+                    rule_id="SUPPRESS-001",
+                    severity=Severity.BLOCKING,
+                    path=path,
+                    message=msg,
+                    line=line_no,
+                )
+            )
+            print(f"[quality-gate] rule=SUPPRESS-001 event=finding severity=blocking path={path} line={line_no} -> {msg}", file=sys.stderr)
         for rule_id, pattern, msg in SECRET_PATTERNS:
             if not pattern.search(line):
                 continue
-            if ALLOW_INLINE_RE.search(line):
+            if has_allow and not strict_allow:
                 suppressions += 1
                 print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line_no} -> {msg}", file=sys.stderr)
                 break
@@ -354,6 +368,7 @@ def _evaluate_single_file(
     hunks: List[tuple[int, int]] | None,
     blocked_packages: Sequence[str] = (),
     deny_by_default: bool = True,
+    strict_allow: bool = False,
 ) -> Tuple[List[Finding], int, str, bool]:
     """Evaluate a single file in a worker process.
 
@@ -369,7 +384,7 @@ def _evaluate_single_file(
     if scope_finding:
         per_findings.append(scope_finding)
 
-    uni_findings, uni_suppressions = _check_universal(path, content, hunks)
+    uni_findings, uni_suppressions = _check_universal(path, content, hunks, strict_allow=strict_allow)
     per_findings.extend(uni_findings)
     suppressions += uni_suppressions
 
@@ -412,10 +427,12 @@ class QualityControlPipeline:
         scope_guard: ScopeGuard | None = None,
         use_ruff: bool = True,
         policy: PolicyBundle | None = None,
+        strict_allow: bool = False,
     ) -> None:
         self.scope_guard = scope_guard or ScopeGuard()
         self.use_ruff = use_ruff
         self.policy = policy
+        self.strict_allow = strict_allow
 
     def evaluate_files(
         self,
@@ -492,6 +509,7 @@ class QualityControlPipeline:
                         hunks,
                         blocked_packages,
                         deny_by_default,
+                        self.strict_allow,
                     ): path
                     for path, content, hunks in file_meta
                 }
