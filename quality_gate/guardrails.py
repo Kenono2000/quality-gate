@@ -137,14 +137,58 @@ class StaticPolicyScanner:
     """AST-based Python security scanner and secret pattern detector."""
 
     DANGEROUS_CALLS = frozenset({"eval", "exec", "compile", "__import__"})
+    DANGEROUS_ATTRS = frozenset({"system", "popen"})
+    YAML_UNSAFE = frozenset({"yaml.load", "yaml.unsafe_load"})
+    PICKLE_LOADS = frozenset({"pickle.load", "pickle.loads", "dill.load", "dill.loads"})
+    PROMPT_LOADER_NAMES = frozenset({"load_prompt", "load_prompt_from_config"})
     SECRET_PATTERNS = (
         re.compile(r"sk-[A-Za-z0-9]{20,}"),
         re.compile(r"AKIA[0-9A-Z]{16}"),
         re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     )
 
+    @staticmethod
+    def _collect_aliases(tree: ast.AST) -> Dict[str, str]:
+        """Map local import names to their fully-qualified module paths."""
+        aliases: Dict[str, str] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.asname:
+                        aliases[alias.asname] = alias.name
+                    else:
+                        root = alias.name.split(".")[0]
+                        aliases[root] = root
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                for alias in node.names:
+                    if alias.name == "*":
+                        continue
+                    local = alias.asname or alias.name
+                    aliases[local] = f"{module}.{alias.name}" if module else alias.name
+        return aliases
+
+    @staticmethod
+    def _has_safe_loader(call: ast.Call) -> bool:
+        return any(
+            kw.arg == "Loader"
+            and (
+                (isinstance(kw.value, ast.Name) and kw.value.id in ("SafeLoader", "CSafeLoader"))
+                or (
+                    isinstance(kw.value, ast.Attribute)
+                    and kw.value.attr in ("SafeLoader", "CSafeLoader")
+                )
+            )
+            for kw in call.keywords
+        )
+
     def scan_python(self, source: str, filename: str = "<string>") -> GuardrailResult:
-        """Scan Python source for dangerous AST constructs and hardcoded secrets."""
+        """Scan Python source for dangerous AST constructs and hardcoded secrets.
+
+        Imports are tracked so aliased calls (``from os import system``,
+        ``import yaml as y``, ``from pickle import loads as ploads``) are still
+        resolved to their fully-qualified targets before matching.
+        """
         violations: List[str] = []
 
         for pattern in self.SECRET_PATTERNS:
@@ -160,103 +204,18 @@ class StaticPolicyScanner:
                 audit_summary="AST parse failed.",
             )
 
+        aliases = self._collect_aliases(tree)
+
+        def resolve(node: ast.AST | None) -> str:
+            if isinstance(node, ast.Name):
+                return aliases.get(node.id, node.id)
+            if isinstance(node, ast.Attribute):
+                base = resolve(node.value)
+                return f"{base}.{node.attr}" if base else node.attr
+            return ""
+
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                if (
-                    isinstance(node.func, ast.Name)
-                    and node.func.id in self.DANGEROUS_CALLS
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Forbidden call '{node.func.id}()'."
-                    )
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and node.func.attr in ("system", "popen")
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Forbidden attribute call '.{node.func.attr}()'."
-                    )
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "yaml"
-                    and node.func.attr in ("load", "unsafe_load")
-                    and not (
-                        node.func.attr == "load"
-                        and any(
-                            kw.arg == "Loader"
-                            and (
-                                (isinstance(kw.value, ast.Name) and kw.value.id in ("SafeLoader", "CSafeLoader"))
-                                or (
-                                    isinstance(kw.value, ast.Attribute)
-                                    and kw.value.attr in ("SafeLoader", "CSafeLoader")
-                                )
-                            )
-                            for kw in node.keywords
-                        )
-                    )
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Unsafe YAML deserialization 'yaml.{node.func.attr}()' without SafeLoader."
-                    )
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id in ("pickle", "dill")
-                    and node.func.attr in ("load", "loads")
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Unsafe deserialization '{node.func.value.id}.{node.func.attr}()'."
-                    )
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "torch"
-                    and node.func.attr == "load"
-                    and not any(
-                        kw.arg == "weights_only"
-                        and isinstance(kw.value, ast.Constant)
-                        and kw.value.value is True
-                        for kw in node.keywords
-                    )
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        "Unsafe 'torch.load()' without weights_only=True."
-                    )
-                elif (
-                    isinstance(node.func, ast.Name)
-                    and node.func.id in ("load_prompt", "load_prompt_from_config")
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Blocked legacy LangChain prompt loader '{node.func.id}()' (CVE-2026-34070)."
-                    )
-                if any(
-                    kw.arg == "allowed_objects"
-                    and isinstance(kw.value, ast.Constant)
-                    and kw.value.value == "all"
-                    for kw in node.keywords
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        "Blocked unsafe LangChain deserialization 'allowed_objects=\"all\"' (CVE-2026-44843)."
-                    )
-                for kw in node.keywords:
-                    if (
-                        kw.arg == "shell"
-                        and isinstance(kw.value, ast.Constant)
-                        and kw.value.value is True
-                    ):
-                        violations.append(
-                            f"{filename}:{node.lineno}: "
-                            "Forbidden 'shell=True' execution."
-                        )
-            elif isinstance(node, ast.Import):
+            if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "orjson" or alias.name.startswith("orjson."):
                         violations.append(
@@ -280,6 +239,71 @@ class StaticPolicyScanner:
                     f"{filename}:{node.lineno}: "
                     "Blocked legacy 'langchain_core.prompts.loading' import (CVE-2026-34070)."
                 )
+            elif isinstance(node, ast.Call):
+                full = resolve(node.func)
+                last = full.rsplit(".", 1)[-1] if full else ""
+                if isinstance(node.func, ast.Name) and (
+                    full in self.DANGEROUS_CALLS
+                    or full in {f"builtins.{name}" for name in self.DANGEROUS_CALLS}
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Forbidden call '{last}()'."
+                    )
+                elif last in self.DANGEROUS_ATTRS and "." in full:
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Forbidden attribute call '.{last}()'."
+                    )
+                elif full in self.YAML_UNSAFE:
+                    if not (full == "yaml.load" and self._has_safe_loader(node)):
+                        violations.append(
+                            f"{filename}:{node.lineno}: "
+                            f"Unsafe YAML deserialization '{full}()' without SafeLoader."
+                        )
+                elif full in self.PICKLE_LOADS:
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Unsafe deserialization '{full}()'."
+                    )
+                elif full == "torch.load":
+                    if not any(
+                        kw.arg == "weights_only"
+                        and isinstance(kw.value, ast.Constant)
+                        and kw.value.value is True
+                        for kw in node.keywords
+                    ):
+                        violations.append(
+                            f"{filename}:{node.lineno}: "
+                            "Unsafe 'torch.load()' without weights_only=True."
+                        )
+                elif last in self.PROMPT_LOADER_NAMES and (
+                    full == last or full.startswith("langchain_core.prompts.loading")
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Blocked legacy LangChain prompt loader '{last}()' (CVE-2026-34070)."
+                    )
+                if any(
+                    kw.arg == "allowed_objects"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value == "all"
+                    for kw in node.keywords
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Blocked unsafe LangChain deserialization 'allowed_objects=\"all\"' (CVE-2026-44843)."
+                    )
+                for kw in node.keywords:
+                    if (
+                        kw.arg == "shell"
+                        and isinstance(kw.value, ast.Constant)
+                        and kw.value.value is True
+                    ):
+                        violations.append(
+                            f"{filename}:{node.lineno}: "
+                            "Forbidden 'shell=True' execution."
+                        )
 
         return GuardrailResult(
             passed=len(violations) == 0,
@@ -321,6 +345,9 @@ class DependencySupplyChainScanner:
     _REQ_LINE_RE = re.compile(
         r"^\s*([A-Za-z0-9_.-]+)(?:\s*(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?"
     )
+    _BLOCKED_SPEC_RE = re.compile(
+        r"^\s*([A-Za-z0-9_.-]+)\s*(?:(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?\s*$"
+    )
 
     @staticmethod
     def _parse_version_tuple(version: str) -> Tuple[int, ...]:
@@ -354,17 +381,105 @@ class DependencySupplyChainScanner:
         return None
 
     @classmethod
-    def scan_manifest(cls, content: str, filename: str = "requirements.txt") -> GuardrailResult:
-        """Inspect uv.lock, requirements*.txt, or pyproject.toml for vulnerable/compromised packages."""
+    def _parse_blocked_spec(cls, spec: str) -> Tuple[str, Optional[str], Optional[str]]:
+        match = cls._BLOCKED_SPEC_RE.match(str(spec or ""))
+        if not match:
+            return "", None, None
+        name = match.group(1).strip().lower().replace("_", "-")
+        return name, match.group(2), match.group(3)
+
+    @classmethod
+    def _check_blocked_spec(
+        cls,
+        name: str,
+        version: str | None,
+        source: str,
+        spec: str,
+    ) -> Optional[str]:
+        """Return a violation when a package matches a PolicyBundle.blocked_packages entry."""
+        spec_name, op, spec_version = cls._parse_blocked_spec(spec)
+        norm = name.strip().lower().replace("_", "-")
+        if not spec_name or norm != spec_name:
+            return None
+        if op is None:
+            return f"{source}: Package '{norm}' is blocked by policy '{spec}'."
+        if version is None:
+            return (
+                f"{source}: Unpinned package '{norm}' cannot be verified against "
+                f"policy block '{spec}' (deny-by-default)."
+            )
+        parsed = cls._parse_version_tuple(version)
+        target = cls._parse_version_tuple(spec_version or "")
+        if not parsed or not target:
+            return None
+        if op == "==":
+            matched = parsed == target
+        elif op == "<=":
+            matched = parsed <= target
+        elif op == ">=":
+            matched = parsed >= target
+        elif op == "<":
+            matched = parsed < target
+        elif op == ">":
+            matched = parsed > target
+        elif op == "~=":
+            matched = parsed >= target and parsed[: max(1, len(target) - 1)] == target[: max(1, len(target) - 1)]
+        else:
+            matched = True
+        if not matched:
+            return None
+        return f"{source}: Package '{norm}=={version}' is blocked by policy '{spec}'."
+
+    @classmethod
+    def _package_violations(
+        cls,
+        name: str,
+        version: str | None,
+        source: str,
+        *,
+        blocked_packages: Sequence[str] = (),
+        deny_by_default: bool = True,
+    ) -> List[str]:
+        violations: List[str] = []
+        if deny_by_default:
+            builtin = cls._check_package(name, version, source)
+            if builtin:
+                violations.append(builtin)
+        for spec in blocked_packages:
+            policy_msg = cls._check_blocked_spec(name, version, source, spec)
+            if policy_msg and policy_msg not in violations:
+                violations.append(policy_msg)
+        return violations
+
+    @classmethod
+    def scan_manifest(
+        cls,
+        content: str,
+        filename: str = "requirements.txt",
+        *,
+        blocked_packages: Sequence[str] = (),
+        deny_by_default: bool = True,
+    ) -> GuardrailResult:
+        """Inspect uv.lock, requirements*.txt, or pyproject.toml for vulnerable/compromised packages.
+
+        When ``deny_by_default`` is False, the built-in compromised/vulnerable list is
+        disabled and only explicit ``blocked_packages`` policy entries are enforced.
+        """
         violations: List[str] = []
         if not content:
             return GuardrailResult(passed=True, violations=[], audit_summary=f"Scanned {filename}: 0 violation(s).")
 
         if filename.endswith("uv.lock"):
             for pkg, ver in cls._UV_BLOCK_RE.findall(content):
-                msg = cls._check_package(pkg, ver, filename)
-                if msg:
-                    violations.append(msg)
+                violations.extend(
+                    cls._package_violations(
+                        pkg,
+                        ver,
+                        filename,
+                        blocked_packages=blocked_packages,
+                        deny_by_default=deny_by_default,
+                    )
+                )
         else:
             for idx, raw_line in enumerate(content.splitlines(), start=1):
                 line = raw_line.split("#", 1)[0].strip()
@@ -379,9 +494,15 @@ class DependencySupplyChainScanner:
                     if not match:
                         continue
                     pkg, _op, ver = match.group(1), match.group(2), match.group(3)
-                msg = cls._check_package(pkg, ver, f"{filename}:{idx}")
-                if msg:
-                    violations.append(msg)
+                violations.extend(
+                    cls._package_violations(
+                        pkg,
+                        ver,
+                        f"{filename}:{idx}",
+                        blocked_packages=blocked_packages,
+                        deny_by_default=deny_by_default,
+                    )
+                )
 
         return GuardrailResult(
             passed=len(violations) == 0,
@@ -402,9 +523,11 @@ class PolicyBundle:
     enforce_limits: bool = True
     allowed_hosts: Tuple[str, ...] = ()
     blocked_tools: Tuple[str, ...] = ()
+    blocked_packages: Tuple[str, ...] = ()
     high_risk_tools: Tuple[str, ...] = ()
     high_risk_prefixes: Tuple[str, ...] = ("schema.sql", ".env", ".github/workflows/")
     require_approval_for_tainted: bool = True
+    deny_by_default: bool = True
 
     _ALLOWED_KEYS = frozenset(
         {
@@ -416,9 +539,11 @@ class PolicyBundle:
             "enforce_limits",
             "allowed_hosts",
             "blocked_tools",
+            "blocked_packages",
             "high_risk_tools",
             "high_risk_prefixes",
             "require_approval_for_tainted",
+            "deny_by_default",
         }
     )
 
@@ -440,6 +565,9 @@ class PolicyBundle:
         require_tainted = raw.get("require_approval_for_tainted", True)
         if not isinstance(require_tainted, bool):
             raise ValueError("Policy field 'require_approval_for_tainted' must be a boolean.")
+        deny_by_default = raw.get("deny_by_default", True)
+        if not isinstance(deny_by_default, bool):
+            raise ValueError("Policy field 'deny_by_default' must be a boolean.")
         max_req = int(raw.get("max_requests_per_window", 60))
         win_sec = float(raw.get("window_seconds", 60.0))
         max_tok_req = int(raw.get("max_tokens_per_request", 8000))
@@ -463,11 +591,13 @@ class PolicyBundle:
             enforce_limits=enforce_limits,
             allowed_hosts=_str_tuple(raw.get("allowed_hosts")),
             blocked_tools=_str_tuple(raw.get("blocked_tools")),
+            blocked_packages=_str_tuple(raw.get("blocked_packages")),
             high_risk_tools=_str_tuple(raw.get("high_risk_tools")),
             high_risk_prefixes=_str_tuple(
                 raw.get("high_risk_prefixes", ("schema.sql", ".env", ".github/workflows/"))
             ),
             require_approval_for_tainted=require_tainted,
+            deny_by_default=deny_by_default,
         )
 
     @classmethod

@@ -71,11 +71,19 @@ class ResponsePolicyGuard:
         ),
     }
 
-    def __init__(self, extra_patterns: tuple[tuple[str, str], ...] = ()) -> None:
+    def __init__(
+        self,
+        extra_patterns: tuple[tuple[str, str], ...] = (),
+        *,
+        required_disclaimer: str = "",
+        require_approval_on_violation: bool = False,
+    ) -> None:
         self._patterns = [
             (name, re.compile(pattern, re.IGNORECASE))
             for name, pattern in (*self.DEFAULT_BLOCKED_PATTERNS, *extra_patterns)
         ]
+        self.required_disclaimer = required_disclaimer.strip()
+        self.require_approval_on_violation = require_approval_on_violation
 
     @classmethod
     def for_context(cls, context: str) -> ResponsePolicyGuard:
@@ -83,22 +91,36 @@ class ResponsePolicyGuard:
         return cls(extra_patterns=cls.CONTEXT_PATTERNS.get(context.lower(), ()))
 
     @classmethod
-    def from_rules_file(cls, path: str | Path, context: str) -> ResponsePolicyGuard:
-        """Load context-specific blocked_patterns dynamically from a JSON rules file."""
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        ctx_cfg = data.get("contexts", {}).get(context.lower(), {})
+    def from_config(cls, cfg: dict) -> ResponsePolicyGuard:
+        """Build a guard from a context config block (blocked_patterns + policy flags)."""
         patterns = tuple(
             (item["name"], item["pattern"])
-            for item in ctx_cfg.get("blocked_patterns", ())
+            for item in cfg.get("blocked_patterns", ())
         )
-        return cls(extra_patterns=patterns)
+        return cls(
+            extra_patterns=patterns,
+            required_disclaimer=str(cfg.get("required_disclaimer", "") or ""),
+            require_approval_on_violation=bool(
+                cfg.get("require_approval_on_violation", False)
+            ),
+        )
+
+    @classmethod
+    def from_rules_file(cls, path: str | Path, context: str) -> ResponsePolicyGuard:
+        """Load context-specific blocked_patterns and policy flags from a JSON rules file."""
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        ctx_cfg = data.get("contexts", {}).get(context.lower(), {})
+        return cls.from_config(ctx_cfg)
 
     def check(self, text: str) -> GovernanceResult:
         violations = tuple(name for name, rx in self._patterns if rx.search(text))
+        disclaimers = (self.required_disclaimer,) if self.required_disclaimer else ()
         return GovernanceResult(
             allowed=len(violations) == 0,
             sanitized_text=text,
             violations=violations,
+            disclaimers=disclaimers,
+            requires_approval=bool(violations) and self.require_approval_on_violation,
         )
 
 
@@ -177,10 +199,16 @@ class PIIScanner:
             for name, pattern, replacement in self.PII_PATTERNS
         ]
 
-    def redact(self, text: str) -> GovernanceResult:
+    def redact(
+        self, text: str, entities: tuple[str, ...] | None = None
+    ) -> GovernanceResult:
+        """Redact PII; when ``entities`` is given, only those categories are redacted."""
+        allowed = {e.strip().lower() for e in entities} if entities is not None else None
         sanitized = text
         found: list[str] = []
         for name, rx, replacement in self._compiled:
+            if allowed is not None and name.lower() not in allowed:
+                continue
             if rx.search(sanitized):
                 found.append(name)
                 sanitized = rx.sub(replacement, sanitized)
@@ -270,6 +298,7 @@ class GovernancePipeline:
             for ctx in ResponsePolicyGuard.CONTEXT_PATTERNS
         }
     )
+    context_pii: dict[str, tuple[str, ...]] = field(default_factory=dict)
     compliance_guard: DomainComplianceGuard = field(
         default_factory=DomainComplianceGuard
     )
@@ -282,20 +311,36 @@ class GovernancePipeline:
     )
 
     def register_context(
-        self, context: str, extra_patterns: tuple[tuple[str, str], ...]
+        self,
+        context: str,
+        extra_patterns: tuple[tuple[str, str], ...],
+        *,
+        required_disclaimer: str = "",
+        require_approval_on_violation: bool = False,
+        pii_entities: tuple[str, ...] | None = None,
     ) -> None:
         """Dynamically register or update a context's ResponsePolicyGuard at runtime."""
-        self.context_guards[context.lower()] = ResponsePolicyGuard(
-            extra_patterns=extra_patterns
+        key = context.lower()
+        self.context_guards[key] = ResponsePolicyGuard(
+            extra_patterns=extra_patterns,
+            required_disclaimer=required_disclaimer,
+            require_approval_on_violation=require_approval_on_violation,
         )
+        if pii_entities is not None:
+            self.context_pii[key] = tuple(pii_entities)
 
     def load_context_rules(self, path: str | Path) -> None:
-        """Dynamically load all context rules from a JSON file into context_guards."""
+        """Dynamically load context rules (patterns, disclaimer, PII, approval) from JSON."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        for ctx in data.get("contexts", {}):
-            self.context_guards[ctx.lower()] = ResponsePolicyGuard.from_rules_file(
-                path, ctx
-            )
+        for ctx, cfg in data.get("contexts", {}).items():
+            key = ctx.lower()
+            self.context_guards[key] = ResponsePolicyGuard.from_config(cfg)
+            if "pii_redaction" in cfg:
+                self.context_pii[key] = tuple(
+                    str(entity).strip().lower()
+                    for entity in cfg.get("pii_redaction", ())
+                    if str(entity).strip()
+                )
 
     def _evaluate(
         self,
@@ -316,7 +361,8 @@ class GovernancePipeline:
             )
 
         inj = self.injection_sanitizer.sanitize(mod.sanitized_text)
-        pii = self.pii_scanner.redact(inj.sanitized_text)
+        pii_entities = self.context_pii.get(context.lower()) if context else None
+        pii = self.pii_scanner.redact(inj.sanitized_text, entities=pii_entities)
         guard = (
             self.context_guards.get(context.lower(), self.response_guard)
             if context
@@ -325,18 +371,23 @@ class GovernancePipeline:
         resp = guard.check(pii.sanitized_text)
         violations = [*inj.violations, *pii.violations, *resp.violations]
 
-        disclaimers: tuple[str, ...] = ()
-        requires_approval = False
+        disclaimers: tuple[str, ...] = tuple(resp.disclaimers)
+        requires_approval = resp.requires_approval
         final_text = resp.sanitized_text
         allowed = inj.allowed and resp.allowed
+
+        if append_disclaimer and resp.allowed:
+            for disclaimer in resp.disclaimers:
+                if disclaimer and disclaimer not in final_text:
+                    final_text = f"{final_text}\n\n{disclaimer}" if final_text else disclaimer
 
         if domain:
             comp = self.compliance_guard.check(final_text, domain)
             if append_disclaimer and comp.allowed:
                 final_text = comp.sanitized_text
             violations.extend(comp.violations)
-            disclaimers = comp.disclaimers
-            requires_approval = comp.requires_approval
+            disclaimers = tuple(dict.fromkeys((*disclaimers, *comp.disclaimers)))
+            requires_approval = requires_approval or comp.requires_approval
             allowed = allowed and comp.allowed
 
         return GovernanceResult(

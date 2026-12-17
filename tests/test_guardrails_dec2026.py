@@ -274,6 +274,47 @@ def test_dec_14_2026_delegated_agent_run_handoff_yaml_and_sql_compose_gates(tmp_
     assert "EU-CRA-2026" in audit.export_compliance_evidence()["standards"]
 
 
+def test_static_scanner_resolves_aliased_imports() -> None:
+    scanner = StaticPolicyScanner()
+    unsafe_sources = (
+        "from os import system\nsystem('id')\n",
+        "import os as operating_system\noperating_system.popen('id')\n",
+        "import yaml as y\ny.load(payload)\n",
+        "from pickle import loads as ploads\nploads(b'data')\n",
+        "import torch as t\nt.load('model.pt')\n",
+        "from builtins import eval as e\ne('1+1')\n",
+        "from langchain_core.prompts.loading import load_prompt as lp\nlp('p.json')\n",
+    )
+    for source in unsafe_sources:
+        result = scanner.scan_python(source, "aliased.py")
+        assert result.passed is False, source
+
+    safe = "import yaml as y\ny.load(payload, Loader=y.SafeLoader)\n"
+    assert scanner.scan_python(safe, "safe.py").passed is True
+
+
+def test_governance_json_rules_apply_disclaimer_pii_and_approval() -> None:
+    from quality_gate.governance import GovernancePipeline
+
+    pipeline = GovernancePipeline()
+    pipeline.load_context_rules("policies/medical_legal_rules.json")
+
+    allowed = pipeline.evaluate_output("Rest and hydrate.", context="medical")
+    assert allowed.allowed is True
+    assert "not a substitute for professional medical advice" in allowed.sanitized_text
+
+    redacted = pipeline.evaluate_output(
+        "Email jane@example.com or card 4111 1111 1111 1111.", context="medical"
+    )
+    assert "[REDACTED:EMAIL]" in redacted.sanitized_text
+    assert "4111 1111 1111 1111" in redacted.sanitized_text
+
+    blocked = pipeline.evaluate_output("I prescribe you 50mg daily.", context="medical")
+    assert blocked.allowed is False
+    assert "dosage_prescription" in blocked.violations
+    assert blocked.requires_approval is True
+
+
 def test_dec_15_2026_cbac_agent_identity_deeplink_toolbox_and_fatigue(tmp_path: Path) -> None:
     from quality_gate import AgentIdentity, RolePolicy
     from quality_gate.pipeline import QualityControlPipeline

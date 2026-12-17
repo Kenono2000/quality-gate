@@ -117,7 +117,14 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--prove", default=None, help="Write verifiable QualityProofAttestation JSON to this path.")
     parser.add_argument("--policy", default=None, help="Path to a JSON PolicyBundle file to pin policy_hash.")
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
-    parser.add_argument("--sarif", action="store_true", help="Emit SARIF 2.1.0 JSON report.")
+    parser.add_argument(
+        "--sarif",
+        nargs="?",
+        const="-",
+        default=None,
+        metavar="PATH",
+        help="Emit SARIF 2.1.0 JSON to PATH ('-' or no value writes to stdout).",
+    )
     parser.add_argument("--maturity", action="store_true", help="Evaluate Factory.ai AMM repository maturity.")
     args = parser.parse_args(argv)
 
@@ -127,9 +134,15 @@ def main(argv: List[str] | None = None) -> int:
         print(json.dumps(maturity_report.model_dump(), indent=2))
         return 0 if maturity_report.is_agent_ready else 1
 
+    policy = None
     policy_hash = ""
     if args.policy:
-        policy_hash = PolicyBundle.from_file(args.policy).policy_hash
+        try:
+            policy = PolicyBundle.from_file(args.policy)
+        except (OSError, ValueError) as exc:
+            print(f"[quality-gate] error: invalid policy bundle: {exc}", file=sys.stderr)
+            return 2
+        policy_hash = policy.policy_hash
 
     target_paths = list(args.paths)
     if args.staged or args.commit or args.diff_base:
@@ -152,6 +165,7 @@ def main(argv: List[str] | None = None) -> int:
     pipeline = QualityControlPipeline(
         scope_guard=ScopeGuard(allowed_prefixes=args.allow_prefix or None),
         use_ruff=not args.no_ruff,
+        policy=policy,
     )
     report = pipeline.evaluate_files(files, file_hunks=file_hunks)
 
@@ -163,8 +177,15 @@ def main(argv: List[str] | None = None) -> int:
             encoding="utf-8",
         )
 
-    if args.sarif:
-        print(json.dumps(report.to_sarif(), indent=2))
+    if args.sarif is not None:
+        sarif_json = json.dumps(report.to_sarif(), indent=2)
+        if args.sarif == "-":
+            print(sarif_json)
+        else:
+            sarif_path = Path(args.sarif)
+            sarif_path.parent.mkdir(parents=True, exist_ok=True)
+            sarif_path.write_text(sarif_json, encoding="utf-8")
+            print(f"[quality-gate] SARIF written to {sarif_path}")
     elif args.json:
         print(json.dumps(report.to_dict(), indent=2))
     else:

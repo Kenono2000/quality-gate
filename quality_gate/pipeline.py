@@ -17,7 +17,7 @@ from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-from quality_gate.guardrails import DependencySupplyChainScanner
+from quality_gate.guardrails import DependencySupplyChainScanner, PolicyBundle
 from quality_gate.standards_validator import validate_compose_security, validate_sql_security
 
 
@@ -226,45 +226,34 @@ def _check_universal(
         findings.append(finding)
         print(f"[quality-gate] rule=GIT-001 event=finding severity=blocking path={path} line={line} -> Unresolved git merge conflict marker detected.", file=sys.stderr)
 
-    # Full secret scan only when we inspect the whole file (no hunk scope) or
-    # the file is small. In diff mode, only changed line ranges are scanned.
+    # Secret scanning is line-oriented in both modes so whole-file and diff runs
+    # report the same findings (one finding per offending line, first matching
+    # pattern). Large/vendored files are skipped in diff mode only.
+    if _is_large_or_vendored(path, content):
+        print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file.", file=sys.stderr)
+        return findings, suppressions
+
     if hunks:
-        if _is_large_or_vendored(path, content):
-            print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file in diff mode.", file=sys.stderr)
-        else:
-            scanned_any = False
-            for line_no in range(1, len(lines) + 1):
-                if not line_in_hunks(line_no):
-                    continue
-                scanned_any = True
-                line = lines[line_no - 1]
-                for rule_id, pattern, msg in SECRET_PATTERNS:
-                    if pattern.search(line):
-                        if ALLOW_INLINE_RE.search(line):
-                            suppressions += 1
-                            print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line_no} -> {msg}", file=sys.stderr)
-                            break
-                        finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line_no)
-                        findings.append(finding)
-                        print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line_no} -> {msg}", file=sys.stderr)
-                        break
-            if not scanned_any:
-                print(f"[quality-gate] rule=SECRET event=skipped path={path} -> no changed lines.", file=sys.stderr)
+        line_numbers = [line_no for line_no in range(1, len(lines) + 1) if line_in_hunks(line_no)]
+        if not line_numbers:
+            print(f"[quality-gate] rule=SECRET event=skipped path={path} -> no changed lines.", file=sys.stderr)
+            return findings, suppressions
     else:
-        if _is_large_or_vendored(path, content):
-            print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file.", file=sys.stderr)
-        else:
-            for rule_id, pattern, msg in SECRET_PATTERNS:
-                match = pattern.search(content)
-                if match:
-                    line = content[: match.start()].count("\n") + 1
-                    if 1 <= line <= len(lines) and ALLOW_INLINE_RE.search(lines[line - 1]):
-                        suppressions += 1
-                        print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line} -> {msg}", file=sys.stderr)
-                        continue
-                    finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line)
-                    findings.append(finding)
-                    print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}", file=sys.stderr)
+        line_numbers = list(range(1, len(lines) + 1))
+
+    for line_no in line_numbers:
+        line = lines[line_no - 1]
+        for rule_id, pattern, msg in SECRET_PATTERNS:
+            if not pattern.search(line):
+                continue
+            if ALLOW_INLINE_RE.search(line):
+                suppressions += 1
+                print(f"[quality-gate] rule={rule_id} event=allow_inline path={path} line={line_no} -> {msg}", file=sys.stderr)
+                break
+            finding = Finding(rule_id=rule_id, severity=Severity.BLOCKING, path=path, message=msg, line=line_no)
+            findings.append(finding)
+            print(f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line_no} -> {msg}", file=sys.stderr)
+            break
     return findings, suppressions
 
 
@@ -363,6 +352,8 @@ def _evaluate_single_file(
     content: str,
     allowed_prefixes: List[str] | None,
     hunks: List[tuple[int, int]] | None,
+    blocked_packages: Sequence[str] = (),
+    deny_by_default: bool = True,
 ) -> Tuple[List[Finding], int, str, bool]:
     """Evaluate a single file in a worker process.
 
@@ -399,7 +390,12 @@ def _evaluate_single_file(
                     Finding(rule_id="COMPOSE-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
                 )
         elif norm_name == "uv.lock" or norm_name == "pyproject.toml" or (norm_name.startswith("requirements") and norm_name.endswith(".txt")):
-            dep_res = DependencySupplyChainScanner.scan_manifest(content, path)
+            dep_res = DependencySupplyChainScanner.scan_manifest(
+                content,
+                path,
+                blocked_packages=blocked_packages,
+                deny_by_default=deny_by_default,
+            )
             for err in dep_res.violations:
                 per_findings.append(
                     Finding(rule_id="DEP-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
@@ -411,9 +407,15 @@ def _evaluate_single_file(
 class QualityControlPipeline:
     """Evaluates files across Python, TypeScript/JS, Dart, and generic files."""
 
-    def __init__(self, scope_guard: ScopeGuard | None = None, use_ruff: bool = True) -> None:
+    def __init__(
+        self,
+        scope_guard: ScopeGuard | None = None,
+        use_ruff: bool = True,
+        policy: PolicyBundle | None = None,
+    ) -> None:
         self.scope_guard = scope_guard or ScopeGuard()
         self.use_ruff = use_ruff
+        self.policy = policy
 
     def evaluate_files(
         self,
@@ -448,6 +450,8 @@ class QualityControlPipeline:
             file_meta.append((path, content, hunks))
 
         allowed_prefixes = self.scope_guard.allowed_prefixes or None
+        blocked_packages = tuple(self.policy.blocked_packages) if self.policy else ()
+        deny_by_default = self.policy.deny_by_default if self.policy else True
 
         # Decide whether to parallelize per-file checks across processes (CPU-bound,
         # bypasses the GIL) or threads (lower overhead for small/ few files).
@@ -481,7 +485,13 @@ class QualityControlPipeline:
             with executor_cls(**executor_kwargs) as file_executor:
                 file_futures = {
                     file_executor.submit(
-                        _evaluate_single_file, path, content, allowed_prefixes, hunks
+                        _evaluate_single_file,
+                        path,
+                        content,
+                        allowed_prefixes,
+                        hunks,
+                        blocked_packages,
+                        deny_by_default,
                     ): path
                     for path, content, hunks in file_meta
                 }

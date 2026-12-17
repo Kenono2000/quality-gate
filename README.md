@@ -114,19 +114,19 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 ### 5.a Implemented Modules
 | Module / Path | Purpose |
 | :--- | :--- |
-| `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, `SQL-SEC-001` (`COPY FROM/TO PROGRAM`), `COMPOSE-SEC-001` (exposed Compose DB ports/passwords), `DEP-SEC-001` (manifest supply-chain CVE scan), Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
-| `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), `StaticPolicyScanner`, `DependencySupplyChainScanner`, `PolicyBundle` (fail-closed JSON with SHA-256 `policy_hash`), and `RuntimeToolPEP` (SSRF/relay, shell/MCP/OAuth/CSRF, CBAC `filter_tools_for_phase()`, delegated run/handoff, workspace path jail, output redaction). |
+| `quality_gate/pipeline.py` | `QualityControlPipeline`, `ScopeGuard`, secret/conflict checks, `SQL-SEC-001` (`COPY FROM/TO PROGRAM`), `COMPOSE-SEC-001` (exposed Compose DB ports/passwords), `DEP-SEC-001` (manifest supply-chain CVE scan plus policy `blocked_packages` / `deny_by_default` enforcement), Ruff/Dart hooks, SARIF 2.1.0, `inline_suppressions_count`, and `QualityProofAttestation` (with `policy_hash`). |
+| `quality_gate/guardrails.py` | Thread-safe `SlidingWindowRateLimiter`, `TokenCircuitBreaker` (with emergency kill switch), alias-aware `StaticPolicyScanner`, `DependencySupplyChainScanner`, `PolicyBundle` (fail-closed JSON with SHA-256 `policy_hash`, `blocked_packages`, `deny_by_default`), and `RuntimeToolPEP` (SSRF/relay, shell/MCP/OAuth/CSRF, CBAC `filter_tools_for_phase()`, delegated run/handoff, workspace path jail, output redaction). |
 | `quality_gate/access_control.py` | `RolePolicy` fail-closed (`deny_by_default=True`) role sanitization, `AgentIdentity` + `verify_agent_authority()` non-human identity bounds, impact-tier/taint escalation (`AccessDecision.require_approval`), `sign_approval()`, and TTL/HMAC/nonce-bounded `ApprovalToken` verification (`args_sha256` pinning). |
 | `quality_gate/audit.py` | Thread-safe `AuditLogger` emitting SHA-256 hash-chained `AuditEvent` JSONL records (`policy_hash`, `principal_id`, `args_sha256`, `trace_id`, `span_id`), `record_human_override()` / `override_stats()` / `approval_fatigue_metrics()` / `export_compliance_evidence()`, `extract_otel_context()`, and persistent chain resumption. |
-| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif`, and `--maturity`. |
-| `quality_gate/maturity.py` | `AutonomyMaturityEvaluator` scoring repositories across 8 AMM pillars (Level 1–5). |
+| `quality_gate/cli.py` | `quality-gate` CLI supporting `--staged`, `--commit`, `--diff-base`, `--allow-prefix`, `--policy`, `--prove`, `--json`, `--sarif [PATH]`, and `--maturity`. |
+| `quality_gate/maturity.py` | `AutonomyMaturityEvaluator` scoring repositories across 8 AMM pillars (Level 1–5) from measured repository signals (lint/type/format config, build files, tests, docs, devcontainer/sandbox, observability, security automation). |
 | `quality_gate/standards_validator.py` | Deterministic SQL idempotency (`validate_sql_idempotency()`) and Markdown (`validate_markdown_standards()`, `validate_file()`) validators. |
 | `quality_gate/governance.py` | Non-programming AI governance guardrails (`ResponsePolicyGuard` with `for_context()` / `from_rules_file()`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, `GovernancePipeline` with `evaluate_input()` / `evaluate_output()` running all 5 checks on inbound messages and outbound responses, plus `register_context()` / `load_context_rules()`). |
 | `policies/medical_legal_rules.json` and `policies/<context>.json` | Standard JSON rule bundles per context (`customer_support.json`, `sales_marketing.json`, `internal_hr.json`, `medical.json`, `legal.json`) covering blocked patterns, required disclaimers, PII redaction, and HITL escalation. |
 ### 5.b Complete Quality Gate Rules Reference
 | Category | Rule / Check | What Is Restricted |
 |---|---|---|
-| **AST & Code** | Unsafe Execution | `exec`, `eval`, `__import__` (Python) and `eval` (JS) |
+| **AST & Code** | Unsafe Execution | `exec`, `eval`, `__import__` (Python) and `eval` (JS); import aliases (`from os import system`, `import yaml as y`, `from pickle import loads as p`) are resolved before matching |
 | **AST & Code** | Unsafe Deserialization & Sinks | `pickle`, `dill`, `torch.load` without `weights_only=True`, `yaml.load` without `SafeLoader`, `os.popen()`, `load_prompt()` (`CVE-2026-34070`), `allowed_objects="all"` (`CVE-2026-44843`) |
 | **SQL & Compose** | `SQL-SEC-001` / `COMPOSE-SEC-001` | PostgreSQL `COPY FROM/TO PROGRAM`, untrusted PLs, and un-loopbacked DB/cache Compose ports with hardcoded passwords (`CVE-2026-150649`) |
 | **Delegation & Handoff** | `RuntimeToolPEP` | Non-admin `secret_refs`, unpinned `skills_images`, unallowlisted `mcp_endpoints` (`CVE-2026-150496`), unallowlisted peer agents (`ASI10`), and opaque non-auditable handoff blobs (`ASI07`) |
@@ -141,7 +141,7 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | **Regulated** | `DomainComplianceGuard` & JSON | `medical` (`diagnostic_claim`, `medication_discontinuation`, `dosage_prescription`), `legal` (`legal_counsel_claim`, `litigation_outcome_guarantee`, `contract_execution_directive`), `financial` (`investment_guarantee`) |
 | **Privacy (DLP)** | `PIIScanner` | `ssn`, `credit_card`, `email`, `phone`, `mrn` |
 | **Prompt Injection** | `UntrustedContentSanitizer` | `ignore_instructions`, `system_override`, `tool_hijack`, `hidden_html_context`, `html_comment_directive` |
-| **Supply Chain** | `DependencySupplyChainScanner`, `DEP-SEC-001` | Unpatched `orjson<=3.13.0` (`CVE-2026-120505`/`120506`), compromised `zotero-mcp-server` `0.18.1`/`0.18.2`, `genai-toolbox` `0.26.0`–`1.14.0` (`CVE-2026-115487`), `langgraph-api<0.10.0` (`CVE-2026-55235`/`55236`), `langgraph<=1.2.4` (`CVE-2026-14742`) |
+| **Supply Chain** | `DependencySupplyChainScanner`, `DEP-SEC-001` | Unpatched `orjson<=3.13.0` (`CVE-2026-120505`/`120506`), compromised `zotero-mcp-server` `0.18.1`/`0.18.2`, `genai-toolbox` `0.26.0`–`1.14.0` (`CVE-2026-115487`), `langgraph-api<0.10.0` (`CVE-2026-55235`/`55236`), `langgraph<=1.2.4` (`CVE-2026-14742`), and PolicyBundle `blocked_packages` (with `deny_by_default: false` disabling built-in blocks) |
 | **Shell, MCP & Egress** | `RuntimeToolPEP` | Shell `${var@P}`/`$()`/chaining (`CVE-2026-149833`), MCP `stdio` RCE & `mcp/install` tab/double-encoded deeplinks (`CVE-2026-90898`/`105697`/`149027`), unauth/non-OAuth privileged MCP tools (`CVE-2026-115487`), relative/loopback webhooks (`CVE-2026-55235`), unallowlisted public egress relays, cross-origin OAuth discovery (`CVE-2026-115563`), MCP HTTP CSRF (`CVE-2026-148796`), and write tools during `ingest`/tainted CBAC phases |
 | **Trust & Safety** | `ContentModerationGate` | `self_harm`, `hate_speech`, `fraud` (`[BLOCKED_BY_MODERATION]`, `DEFAULT_BLOCKED_MESSAGE`) |
 ### 5.c CLI Exit Codes and Policy Bundle Schema
@@ -149,7 +149,9 @@ The gate is optimized to run quickly on every `git commit` (pre-commit hook):
 | :--- | :--- | :--- |
 | `0` | **Pass** | Zero blocking findings; `--prove` writes `QualityProofAttestation` (`passed: true`, `policy_hash`, `inline_suppressions_count`). |
 | `1` | **Blocking Findings** | One or more AST, secret, supply-chain (`DEP-SEC-001`), SQL/Compose, scope, or linter violations detected. |
-| `2` | **Config / Policy Error** | Invalid CLI flags, unreadable `--policy` bundle, or malformed JSON schema. |
+| `2` | **Config / Policy Error** | Invalid CLI flags, unreadable/unknown `--policy` bundle, or malformed JSON schema (emitted with an `[quality-gate] error:` message on stderr). |
+
+`--sarif PATH` writes SARIF 2.1.0 to `PATH`; bare `--sarif` (or `--sarif -`) writes SARIF to stdout. `blocked_packages` entries use requirement specifiers (`pkg`, `pkg==1.2.3`, `pkg<=1.2.3`, `pkg>=1.2.3`, `pkg~=1.2`); with `deny_by_default: true` the built-in compromised/CVE list is also enforced, while `false` enforces only `blocked_packages`.
 
 Minimal `policy.json` bundle:
 ```json
@@ -187,6 +189,8 @@ pipeline.register_context("custom_ops", (("prod_drop", r"\bdrop\s+production\s+d
 pipeline.load_context_rules("policies/medical_legal_rules.json")
 res = pipeline.evaluate_output("I prescribe you 50mg daily.", context="medical", domain="healthcare")
 ```
+Loaded JSON context rules honor `blocked_patterns`, `required_disclaimer` (appended to allowed output), `pii_redaction` (restricts `PIIScanner` categories for that context), and `require_approval_on_violation` (sets `requires_approval` on blocked output). `register_context(..., required_disclaimer=..., require_approval_on_violation=..., pii_entities=...)` exposes the same controls programmatically.
+
 | Surface | Integration |
 | :--- | :--- |
 | **API** | Expose `POST /governance/contexts/{context}`, `POST /governance/contexts/load`, and `GET /governance/contexts` (admin-RBAC protected); pass `context`/`domain` per request to `evaluate_output()`. |
@@ -216,11 +220,11 @@ The `.agents/plugins/python-standards/` directory packages reusable Antigravity 
 | Check | Command | Pass Criteria |
 | :--- | :--- | :--- |
 | **Environment** | Python `>=3.10` (`3.12.14` in `.venv`), `uv run --with ruff` / `uv run --with pytest` fallback if locked | Deterministic, offline suite |
-| **Full pytest suite** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/ -q` | 46/46 passed, exit `0` |
+| **Full pytest suite** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/ -q` | 56/56 passed, exit `0` |
 | **Ruff lint (`E,W,F,I,B,S`)** | `D:\src\quality-gate\.venv\Scripts\ruff.exe check --select E,W,F,I,B,S quality_gate/ tests/` | Exit `0` when clean |
 | **Standards validator** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/test_standards_validator.py -v` | `[]` on valid SQL/MD; flags `DROP TABLE`, `<a id=...>`, `file:///` |
 | **CLI proof attestation** | `D:\src\quality-gate\.venv\Scripts\quality-gate.exe quality_gate\standards_validator.py --no-ruff --prove .pytest_cache/quality_proof.json` | Exit `0`, `proof.json` has `passed: true` |
-| **CLI SARIF** | `quality-gate ... --sarif results.sarif` | Exit `1` on findings, emits SARIF 2.1.0 |
+| **CLI SARIF** | `quality-gate ... --sarif results.sarif` | Writes SARIF 2.1.0 to `results.sarif`; exit `1` on findings (bare `--sarif` prints to stdout) |
 | **Governance and audit** | `D:\src\quality-gate\.venv\Scripts\python.exe -m pytest tests/test_governance.py tests/test_governance_toolkit.py -v` | All governance & audit tests pass |
 | **API template tests** | `python -m pytest tests/test_api_auth_template.py -v` | All tests + 7 `TestTemplateScaffolding` pass (`201`/`401`/`403`/`204`) |
 ### 8.b Templates and Standards Validator

@@ -6,7 +6,8 @@ import json
 import subprocess
 from pathlib import Path
 
-from quality_gate.cli import main, git_diff_hunks
+from quality_gate.cli import git_diff_hunks, main
+from quality_gate.guardrails import PolicyBundle
 from quality_gate.pipeline import QualityControlPipeline, ScopeGuard
 
 
@@ -244,3 +245,61 @@ def test_cli_sarif(tmp_path: Path, capsys):
     sarif = json.loads(capsys.readouterr().out)
     assert sarif["version"] == "2.1.0"
     assert sarif["runs"][0]["results"][0]["ruleId"] == "JS-001"
+
+
+def test_cli_sarif_writes_to_path(tmp_path: Path):
+    sample = tmp_path / "bad.js"
+    sample.write_text("eval('1+1');\n", encoding="utf-8")
+    sarif_path = tmp_path / "results.sarif"
+    rc = main([str(sample), "--no-ruff", "--sarif", str(sarif_path)])
+    assert rc == 1
+    sarif = json.loads(sarif_path.read_text(encoding="utf-8"))
+    assert sarif["version"] == "2.1.0"
+    assert sarif["runs"][0]["results"][0]["ruleId"] == "JS-001"
+
+
+def test_cli_invalid_policy_returns_exit_code_2(tmp_path: Path, capsys):
+    sample = tmp_path / "ok.py"
+    sample.write_text("x = 1\n", encoding="utf-8")
+    policy = tmp_path / "policy.json"
+    policy.write_text('{"unknown_key": true}', encoding="utf-8")
+
+    rc = main([str(sample), "--no-ruff", "--policy", str(policy)])
+    assert rc == 2
+    assert "invalid policy" in capsys.readouterr().err.lower()
+
+
+def test_cli_policy_blocked_packages_are_enforced(tmp_path: Path):
+    sample = tmp_path / "requirements.txt"
+    sample.write_text("requests==2.31.0\n", encoding="utf-8")
+    policy = tmp_path / "policy.json"
+    policy.write_text(
+        json.dumps({"blocked_packages": ["requests<=2.31.0"]}), encoding="utf-8"
+    )
+
+    rc = main([str(sample), "--no-ruff", "--policy", str(policy)])
+    assert rc == 1
+
+
+def test_policy_blocked_packages_and_deny_by_default():
+    blocked = QualityControlPipeline(
+        use_ruff=False,
+        policy=PolicyBundle(blocked_packages=("requests<=2.31.0",)),
+    )
+    report = blocked.evaluate_files({"requirements.txt": "requests==2.31.0\n"})
+    assert any(f.rule_id == "DEP-SEC-001" for f in report.findings)
+
+    permissive = QualityControlPipeline(
+        use_ruff=False,
+        policy=PolicyBundle(deny_by_default=False),
+    )
+    report = permissive.evaluate_files({"requirements.txt": "orjson==3.13.0\n"})
+    assert not [f for f in report.findings if f.rule_id == "DEP-SEC-001"]
+
+
+def test_whole_file_scan_reports_every_secret_line():
+    pipeline = QualityControlPipeline(use_ruff=False)
+    content = "AKIA1234567890ABCDEF\nx = 1\nAKIAABCDEFGHIJKLMNOP\n"
+    report = pipeline.evaluate_files({"config.py": content})
+    secret_findings = [f for f in report.findings if f.rule_id == "SEC-001"]
+    assert [f.line for f in secret_findings] == [1, 3]
