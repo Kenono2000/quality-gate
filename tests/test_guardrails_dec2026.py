@@ -366,3 +366,130 @@ def test_dec_15_2026_cbac_agent_identity_deeplink_toolbox_and_fatigue(tmp_path: 
     metrics = audit.approval_fatigue_metrics(min_approvals=10, min_override_rate=0.05)
     assert metrics["approvals"] == 10
     assert metrics["fatigue_alert"] is True
+
+
+def test_dec_18_2026_pipeline_ast_host_body_jail_and_audit_hardening(tmp_path: Path) -> None:
+    import json
+
+    import pytest
+
+    from quality_gate import AgentIdentity, ApprovalToken, RolePolicy
+    from quality_gate.pipeline import QualityControlPipeline
+
+    # 1. Pipeline invokes StaticPolicyScanner AST checks & JS-002 startsWith path prefix check
+    pipeline = QualityControlPipeline(use_ruff=False)
+    py_res = pipeline.evaluate_files({"app/bad.py": "import orjson\neval('1+1')\n"})
+    assert py_res.passed is False
+    assert sum(1 for f in py_res.findings if f.rule_id == "AST-SEC-001") == 2
+
+    js_res = pipeline.evaluate_files(
+        {"src/fs.ts": "function validatePath(targetPath: string, baseDir: string) { return targetPath.startsWith(baseDir); }\n"}
+    )
+    assert js_res.passed is False
+    assert any(f.rule_id == "JS-002" and "CVE-2026-150238" in f.message for f in js_res.findings)
+
+    # 2. HTTP Host-header pinning (CVE-2026-155162) & body-size cap (CVE-2026-59493)
+    assert (
+        RuntimeToolPEP.validate_http_transport_headers(
+            host="evil.example",
+            allowed_hosts=("mcp.internal",),
+        ).passed
+        is False
+    )
+    assert (
+        RuntimeToolPEP.validate_http_transport_headers(
+            host="mcp.internal",
+            x_forwarded_host="evil.example",
+            allowed_hosts=("mcp.internal",),
+        ).passed
+        is False
+    )
+    assert (
+        RuntimeToolPEP.validate_http_transport_headers(
+            host="mcp.internal:8443",
+            allowed_hosts=("mcp.internal",),
+            content_length=2_000_000,
+            max_body_bytes=1_048_576,
+        ).passed
+        is False
+    )
+    assert (
+        RuntimeToolPEP.validate_http_transport_headers(
+            host="mcp.internal:8443",
+            allowed_hosts=("mcp.internal",),
+            content_length=2048,
+            max_body_bytes=1_048_576,
+        ).passed
+        is True
+    )
+
+    # 3. Unjailed absolute path, deny_by_default egress, and webhook/callback_url keys
+    abs_path = str((tmp_path / "outside.txt").resolve())
+    assert RuntimeToolPEP.pre_tool_call("read_file", {"path": abs_path}).passed is False
+    assert (
+        RuntimeToolPEP.pre_tool_call(
+            "read_file",
+            {"path": abs_path},
+            workspace_root=tmp_path,
+        ).passed
+        is True
+    )
+    deny_bundle = PolicyBundle(deny_by_default=True, allowed_hosts=())
+    assert (
+        RuntimeToolPEP.pre_tool_call(
+            "notify",
+            {"webhook": "https://example.com/hook"},
+            policy=deny_bundle,
+        ).passed
+        is False
+    )
+
+    # 4. Fail-closed empty AgentIdentity.allowed_tools & anti-self-approval
+    empty_tools_id = AgentIdentity(agent_id="worker-2", version="1.0.0", owner="sec", max_impact_tier="low")
+    assert RolePolicy.verify_agent_authority(empty_tools_id, tool_name="read_docs")[0] is False
+    assert RolePolicy.verify_agent_authority(empty_tools_id, tool_name="read_docs", allow_unrestricted_tools=True)[0] is True
+
+    args_sha = RolePolicy.hash_args('{"op":"deploy"}')
+    self_tok = ApprovalToken(
+        principal_id="agent-self",
+        args_sha256=args_sha,
+        approvers=("agent-self",),
+        issued_at=100.0,
+        expires_at=200.0,
+        nonce="n-self",
+    )
+    ok_self, msg_self = RolePolicy.verify_approval(self_tok, expected_args_sha256=args_sha, now=150.0)
+    assert ok_self is False and "self-approval" in msg_self.lower()
+
+    # 5. AuditLogger startup hash-chain check & persistent counters across memory eviction
+    log_path = tmp_path / "evict.jsonl"
+    audit = AuditLogger(log_path=log_path, max_memory_events=2)
+    audit.record("tool.call", "a1", "r1", "read", "allowed", policy_hash="h1")
+    audit.record_human_override(
+        actor="lead",
+        resource="r2",
+        model_action="write",
+        human_decision="rejected",
+        override_reason="unsafe",
+        policy_hash="h1",
+    )
+    audit.record("tool.call", "a1", "r3", "write", "denied", policy_hash="h2")
+    assert len(audit.events()) == 2
+    ev = audit.export_compliance_evidence()
+    assert ev["total_events"] == 3
+    assert ev["human_overrides"] == 1
+    assert ev["denials"] == 2
+    assert ev["approvals"] == 1
+    assert ev["policy_hashes"] == ["h1", "h2"]
+
+    reloaded = AuditLogger(log_path=log_path, max_memory_events=2)
+    assert reloaded.export_compliance_evidence()["total_events"] == 3
+
+    # Tamper with JSONL line and ensure startup fails closed
+    lines = log_path.read_text(encoding="utf-8").splitlines()
+    tampered = json.loads(lines[0])
+    tampered["actor"] = "attacker"
+    lines[0] = json.dumps(tampered)
+    log_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="hash-chain verification"):
+        AuditLogger(log_path=log_path)

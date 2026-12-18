@@ -254,6 +254,8 @@ class RolePolicy:
             if token.nonce in consumed_nonces:
                 return False, "HITL approval token nonce already consumed (replay blocked)."
         unique_approvers = {a.strip().lower() for a in token.approvers if a and a.strip()}
+        if token.principal_id and token.principal_id.strip().lower() in unique_approvers:
+            return False, "Self-approval is not permitted: principal_id cannot be an approver."
         if len(unique_approvers) < max(1, required_approvers):
             return False, f"Insufficient approvers ({len(unique_approvers)} < {max(1, required_approvers)})."
         if consumed_nonces is not None:
@@ -269,11 +271,15 @@ class RolePolicy:
         *,
         tool_name: str,
         impact_tier: str = "low",
+        allow_unrestricted_tools: bool = False,
     ) -> tuple[bool, str]:
         """Enforce persistent agent identity, version/owner lineage, and authority bounds."""
         if identity is None or not identity.agent_id.strip() or not identity.owner.strip() or not identity.version.strip():
             return False, "Missing verifiable persistent AgentIdentity (agent_id, version, owner required)."
-        if identity.allowed_tools and tool_name not in identity.allowed_tools:
+        if not identity.allowed_tools:
+            if not allow_unrestricted_tools:
+                return False, f"Agent '{identity.agent_id}' has empty allowed_tools (fail-closed)."
+        elif "*" not in identity.allowed_tools and tool_name not in identity.allowed_tools:
             return False, f"Agent '{identity.agent_id}' is not authorized for tool '{tool_name}'."
         req_rank = cls._TIER_RANK.get((impact_tier or "low").strip().lower(), 99)
         max_rank = cls._TIER_RANK.get((identity.max_impact_tier or "low").strip().lower(), 0)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 import re
@@ -17,7 +16,11 @@ from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-from quality_gate.guardrails import DependencySupplyChainScanner, PolicyBundle
+from quality_gate.guardrails import (
+    DependencySupplyChainScanner,
+    PolicyBundle,
+    StaticPolicyScanner,
+)
 from quality_gate.standards_validator import validate_compose_security, validate_sql_security
 
 
@@ -272,26 +275,50 @@ def _check_universal(
 
 
 def _check_python_ast(path: str, content: str) -> List[Finding]:
-    try:
-        ast.parse(content, filename=path)
-    except SyntaxError as exc:
-        finding = Finding(
-            rule_id="PY-SYNTAX",
-            severity=Severity.BLOCKING,
-            path=path,
-            line=exc.lineno or 1,
-            message=f"Python syntax error: {exc.msg}",
+    """Run Python syntax and StaticPolicyScanner AST sink/alias checks."""
+    res = StaticPolicyScanner().scan_python(content, path)
+    findings: List[Finding] = []
+    for violation in res.violations:
+        if "Potential hardcoded secret detected." in violation:
+            continue
+        line = 1
+        match = re.match(r"^.*?:(\d+):\s*(.*)$", violation)
+        msg = violation
+        if match:
+            line = int(match.group(1))
+            msg = match.group(2)
+        rule_id = "PY-SYNTAX" if msg.startswith("SyntaxError:") else "AST-SEC-001"
+        findings.append(
+            Finding(
+                rule_id=rule_id,
+                severity=Severity.BLOCKING,
+                path=path,
+                line=line,
+                message=msg,
+            )
         )
-        print(f"[quality-gate] rule=PY-SYNTAX event=finding severity=blocking path={path} line={exc.lineno or 1} -> Python syntax error: {exc.msg}", file=sys.stderr)
-        return [finding]
-    print(f"[quality-gate] rule=PY-SYNTAX event=pass path={path} -> No Python syntax errors.", file=sys.stderr)
-    return []
+        print(
+            f"[quality-gate] rule={rule_id} event=finding severity=blocking path={path} line={line} -> {msg}",
+            file=sys.stderr,
+        )
+    if not findings:
+        print(f"[quality-gate] rule=PY-AST event=pass path={path} -> No Python syntax or AST sink violations.", file=sys.stderr)
+    return findings
+
+
+_JS_STARTSWITH_PATH_RE = re.compile(
+    r"\b(?:path|file|dir|root|base|target)\w*\.startsWith\s*\(",
+    re.IGNORECASE,
+)
 
 
 def _check_js_ts(path: str, content: str) -> List[Finding]:
     findings: List[Finding] = []
     for idx, line in enumerate(content.splitlines(), start=1):
-        if "eval(" in line and not line.strip().startswith("//"):
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            continue
+        if "eval(" in line:
             finding = Finding(
                 rule_id="JS-001",
                 severity=Severity.BLOCKING,
@@ -301,8 +328,19 @@ def _check_js_ts(path: str, content: str) -> List[Finding]:
             )
             findings.append(finding)
             print(f"[quality-gate] rule=JS-001 event=finding severity=blocking path={path} line={idx} -> Avoid eval() in JavaScript/TypeScript.", file=sys.stderr)
+        if _JS_STARTSWITH_PATH_RE.search(line):
+            msg = "Avoid unseparated path.startsWith() prefix checks; enforce path.sep boundary (CVE-2026-150238)."
+            finding = Finding(
+                rule_id="JS-002",
+                severity=Severity.BLOCKING,
+                path=path,
+                line=idx,
+                message=msg,
+            )
+            findings.append(finding)
+            print(f"[quality-gate] rule=JS-002 event=finding severity=blocking path={path} line={idx} -> {msg}", file=sys.stderr)
     if not findings:
-        print(f"[quality-gate] rule=JS-001 event=pass path={path} -> No eval() usage detected.", file=sys.stderr)
+        print(f"[quality-gate] rule=JS-001 event=pass path={path} -> No eval() or unsafe path prefix usage detected.", file=sys.stderr)
     return findings
 
 

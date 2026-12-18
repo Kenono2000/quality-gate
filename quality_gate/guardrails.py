@@ -648,7 +648,9 @@ class RuntimeToolPEP:
         re.compile(r"gh[pousr]_[A-Za-z0-9_]{36,}"),
         re.compile(r"(?i)(?:postgres|postgresql|mysql|mongodb|redis)://[a-zA-Z0-9_]+:[^@\s]+@[a-zA-Z0-9_.-]+"),
     )
-    _URL_ARG_KEYS = frozenset({"url", "uri", "endpoint", "href", "target_url", "redirect_uri"})
+    _URL_ARG_KEYS = frozenset(
+        {"url", "uri", "endpoint", "href", "target_url", "redirect_uri", "webhook", "callback_url", "base_url"}
+    )
     _PATH_ARG_KEYS = frozenset({"path", "file_path", "output_dir", "target_dir", "csv_file_path"})
     _SHELL_ARG_KEYS = frozenset({"command", "cmd", "shell_command", "script"})
     _SHELL_PARAM_TRANSFORM_RE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*@[A-Za-z]\}")
@@ -708,6 +710,7 @@ class RuntimeToolPEP:
         *,
         allowed_hosts: Sequence[str] | None = None,
         redirect_chain: Sequence[str] | None = None,
+        deny_unallowlisted_egress: bool = False,
     ) -> GuardrailResult:
         """Validate URL and every redirect target against SSRF and unsafe schemes."""
         targets = [url, *(redirect_chain or ())]
@@ -751,6 +754,10 @@ class RuntimeToolPEP:
             if norm_allowed:
                 if not any(host == a or host.endswith(f".{a}") for a in norm_allowed):
                     violations.append(f"Host '{host}' is not in allowed_hosts.")
+            elif deny_unallowlisted_egress:
+                violations.append(
+                    f"Blocked unallowlisted public egress host '{host}' (deny_by_default=True with empty allowed_hosts)."
+                )
             elif any(host == r or host.endswith(f".{r}") for r in cls._PUBLIC_RELAY_HOSTS):
                 violations.append(
                     f"Blocked public egress relay/sandbox-escape host '{host}' (requires explicit allowed_hosts)."
@@ -790,6 +797,12 @@ class RuntimeToolPEP:
                     violations=[f"Path '{raw}' escapes workspace root '{root}'."],
                     audit_summary="Workspace jail violation.",
                 )
+        elif Path(decoded).is_absolute():
+            return GuardrailResult(
+                passed=False,
+                violations=[f"Blocked unjailed absolute path '{raw}' without workspace_root."],
+                audit_summary="Workspace jail violation.",
+            )
         return GuardrailResult(passed=True, violations=[], audit_summary="Path verified.")
 
     @classmethod
@@ -905,6 +918,8 @@ class RuntimeToolPEP:
             audit_summary=f"Validated OAuth metadata for '{norm_issuer}': {len(violations)} violation(s).",
         )
 
+    _DEFAULT_MAX_BODY_BYTES = 1_048_576
+
     @classmethod
     def validate_http_transport_headers(
         cls,
@@ -914,8 +929,13 @@ class RuntimeToolPEP:
         content_type: str | None = None,
         method: str = "POST",
         allowed_origins: Sequence[str] | None = None,
+        host: str | None = None,
+        x_forwarded_host: str | None = None,
+        allowed_hosts: Sequence[str] | None = None,
+        content_length: int | None = None,
+        max_body_bytes: int | None = None,
     ) -> GuardrailResult:
-        """Enforce CSRF & browser cross-site protections on MCP HTTP endpoints (CVE-2026-148796)."""
+        """Enforce CSRF, Host pinning (CVE-2026-155162), and body caps (CVE-2026-59493) on MCP HTTP endpoints."""
         violations: List[str] = []
         norm_method = (method or "POST").strip().upper()
         if norm_method in {"POST", "PUT", "PATCH", "DELETE"} and content_type:
@@ -930,6 +950,26 @@ class RuntimeToolPEP:
             violations.append("Blocked cross-site Sec-Fetch-Site request without allowlisted Origin (CVE-2026-148796).")
         if norm_origin and norm_allowed and norm_origin not in norm_allowed:
             violations.append(f"Blocked untrusted Origin '{origin}' (CVE-2026-148796).")
+        norm_allowed_hosts = {item.strip().lower() for item in (allowed_hosts or ()) if item and item.strip()}
+        norm_host = (host or "").strip().lower()
+        norm_xfh = (x_forwarded_host or "").strip().lower()
+        if norm_xfh and norm_host and norm_xfh != norm_host:
+            violations.append(
+                f"Blocked mismatched X-Forwarded-Host '{x_forwarded_host}' vs Host '{host}' (CVE-2026-155162)."
+            )
+        if norm_allowed_hosts:
+            for label, hdr_val in (("Host", norm_host), ("X-Forwarded-Host", norm_xfh)):
+                if not hdr_val:
+                    continue
+                hdr_hostname = hdr_val.split(":", 1)[0].strip("[]")
+                if hdr_val not in norm_allowed_hosts and hdr_hostname not in norm_allowed_hosts:
+                    violations.append(f"Blocked untrusted {label} header '{hdr_val}' (CVE-2026-155162).")
+        if content_length is not None:
+            cap = cls._DEFAULT_MAX_BODY_BYTES if max_body_bytes is None else max_body_bytes
+            if content_length < 0 or content_length > cap:
+                violations.append(
+                    f"Blocked oversized/invalid Content-Length {content_length} (max {cap} bytes, CVE-2026-59493)."
+                )
         return GuardrailResult(
             passed=len(violations) == 0,
             violations=violations,
@@ -1136,6 +1176,7 @@ class RuntimeToolPEP:
             violations.append(f"Tool '{tool_name}' is blocked by PolicyBundle.")
 
         allowed_hosts = policy.allowed_hosts if policy else ()
+        deny_unallowlisted = bool(policy and policy.deny_by_default and not allowed_hosts)
 
         def _walk(key_hint: str, val: Any) -> None:
             if isinstance(val, Mapping):
@@ -1150,7 +1191,11 @@ class RuntimeToolPEP:
                 return
             lower_val = val.strip().lower()
             if key_hint in cls._URL_ARG_KEYS or re.match(r"^(?:https?|ftp|file|gopher|dict|ldap|ldaps)://", lower_val):
-                res = cls.validate_url(val, allowed_hosts=allowed_hosts or None)
+                res = cls.validate_url(
+                    val,
+                    allowed_hosts=allowed_hosts or None,
+                    deny_unallowlisted_egress=deny_unallowlisted,
+                )
                 violations.extend(res.violations)
             elif key_hint in cls._PATH_ARG_KEYS:
                 res = cls.validate_path(val, workspace_root=workspace_root)

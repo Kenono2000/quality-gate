@@ -67,11 +67,36 @@ class AuditLogger:
         self.max_memory_events = max_memory_events
         self._events: List[AuditEvent] = []
         self._last_hash: str = "GENESIS"
+        self._total_events: int = 0
+        self._total_overrides: int = 0
+        self._total_denials: int = 0
+        self._total_approvals: int = 0
+        self._seen_policy_hashes: set[str] = set()
         if self.log_path is not None and self.log_path.exists():
+            if not self.verify_file(self.log_path):
+                raise ValueError(f"Audit log '{self.log_path}' failed hash-chain verification on startup.")
             lines = [ln for ln in self.log_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
             if lines:
+                for raw in lines:
+                    row = json.loads(raw)
+                    self._accumulate_counts(
+                        event_type=row.get("event_type", ""),
+                        outcome=row.get("outcome", ""),
+                        policy_hash=row.get("policy_hash", ""),
+                    )
                 self._last_hash = json.loads(lines[-1]).get("event_hash", "GENESIS")
         self._lock = threading.Lock()
+
+    def _accumulate_counts(self, *, event_type: str, outcome: str, policy_hash: str) -> None:
+        self._total_events += 1
+        if event_type == "human_override":
+            self._total_overrides += 1
+        if outcome in {"denied", "blocked", "rejected"}:
+            self._total_denials += 1
+        if outcome in {"approved", "allowed"}:
+            self._total_approvals += 1
+        if policy_hash:
+            self._seen_policy_hashes.add(policy_hash)
 
     @staticmethod
     def _canonical_payload(
@@ -172,6 +197,11 @@ class AuditLogger:
                 span_id=resolved_span,
             )
             self._last_hash = event_hash
+            self._accumulate_counts(
+                event_type=event_type,
+                outcome=outcome,
+                policy_hash=policy_hash,
+            )
             self._events.append(event)
             if len(self._events) > self.max_memory_events:
                 self._events.pop(0)
@@ -273,17 +303,15 @@ class AuditLogger:
         )
 
     def override_stats(self) -> Dict[str, int]:
-        """Return counts of total in-memory events and recorded human overrides."""
+        """Return counts of total events (including evicted) and recorded human overrides."""
         with self._lock:
-            total = len(self._events)
-            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
-            return {"total_events": total, "human_overrides": overrides}
+            return {"total_events": self._total_events, "human_overrides": self._total_overrides}
 
     def approval_fatigue_metrics(self, *, min_approvals: int = 10, min_override_rate: float = 0.05) -> Dict[str, Any]:
         """Detect potential HITL rubber-stamping / approval fatigue across recorded decisions."""
         with self._lock:
-            approvals = sum(1 for ev in self._events if ev.outcome in {"approved", "allowed"})
-            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
+            approvals = self._total_approvals
+            overrides = self._total_overrides
             total_decisions = approvals + overrides
             override_rate = round(overrides / total_decisions, 4) if total_decisions else 0.0
             fatigue_alert = approvals >= min_approvals and override_rate < min_override_rate
@@ -298,17 +326,12 @@ class AuditLogger:
         """Export tamper-evident decision & policy provenance summary (EN 18286 / ISO 42001 / NIST SP 2400)."""
         chain_valid = self.verify_chain() and self.verify_file()
         with self._lock:
-            total = len(self._events)
-            overrides = sum(1 for ev in self._events if ev.event_type == "human_override")
-            denials = sum(1 for ev in self._events if ev.outcome in {"denied", "blocked", "rejected"})
-            approvals = sum(1 for ev in self._events if ev.outcome in {"approved", "allowed"})
-            policy_hashes = sorted({ev.policy_hash for ev in self._events if ev.policy_hash})
             return {
-                "total_events": total,
+                "total_events": self._total_events,
                 "chain_valid": chain_valid,
-                "human_overrides": overrides,
-                "denials": denials,
-                "approvals": approvals,
-                "policy_hashes": policy_hashes,
+                "human_overrides": self._total_overrides,
+                "denials": self._total_denials,
+                "approvals": self._total_approvals,
+                "policy_hashes": sorted(self._seen_policy_hashes),
                 "standards": ["NIST-SI-RMF-2.0", "NIST-SP-2400-101.ipd", "EN-18286:2026", "ISO/IEC-42001", "EU-CRA-2026"],
             }
