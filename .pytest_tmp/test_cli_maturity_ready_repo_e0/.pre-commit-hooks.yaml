@@ -1,0 +1,2 @@
+- id: quality-gate
+  entry: quality-gate --staged
