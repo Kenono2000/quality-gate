@@ -8,6 +8,7 @@ quality_gate/governance.py
 quality_gate/guardrails.py
 quality_gate/maturity.py
 quality_gate/pipeline.py
+quality_gate/rag_guardrails.py
 quality_gate/standards_validator.py
 quality_gate.egg-info/PKG-INFO
 quality_gate.egg-info/SOURCES.txt

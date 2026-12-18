@@ -1,8 +1,17 @@
 """Centralized multi-language pre-commit and CI quality gate."""
 
-from quality_gate.access_control import AccessDecision, AgentIdentity, ApprovalToken, RolePolicy
+from quality_gate.access_control import (
+    AccessDecision,
+    AgentIdentity,
+    ApprovalToken,
+    RolePolicy,
+    UserClaims,
+    claims_from_payload,
+    sanitize_roles_for_query,
+)
 from quality_gate.audit import AuditEvent, AuditLogger, extract_otel_context
 from quality_gate.guardrails import (
+    AgentLoopGuard,
     DependencySupplyChainScanner,
     GuardrailResult,
     PolicyBundle,
@@ -10,6 +19,7 @@ from quality_gate.guardrails import (
     SlidingWindowRateLimiter,
     StaticPolicyScanner,
     TokenCircuitBreaker,
+    truncate_tool_output,
 )
 from quality_gate.maturity import AutonomyMaturityEvaluator, FactoryReadinessReport
 from quality_gate.pipeline import (
@@ -21,10 +31,19 @@ from quality_gate.pipeline import (
     Severity,
     build_attestation,
 )
+from quality_gate.rag_guardrails import (
+    GroundingGuardrail,
+    RAGTriadEvaluator,
+    RAGTriadScore,
+    extract_keywords,
+    extract_sentences,
+    reorder_chunks_extremities,
+)
 
 __all__ = [
     "AccessDecision",
     "AgentIdentity",
+    "AgentLoopGuard",
     "ApprovalToken",
     "AuditEvent",
     "AuditLogger",
@@ -32,11 +51,14 @@ __all__ = [
     "DependencySupplyChainScanner",
     "FactoryReadinessReport",
     "Finding",
+    "GroundingGuardrail",
     "GuardrailResult",
     "PolicyBundle",
     "QualityControlPipeline",
     "QualityProofAttestation",
     "QualityReport",
+    "RAGTriadEvaluator",
+    "RAGTriadScore",
     "RolePolicy",
     "RuntimeToolPEP",
     "ScopeGuard",
@@ -44,6 +66,13 @@ __all__ = [
     "SlidingWindowRateLimiter",
     "StaticPolicyScanner",
     "TokenCircuitBreaker",
+    "UserClaims",
     "build_attestation",
+    "claims_from_payload",
+    "extract_keywords",
     "extract_otel_context",
+    "extract_sentences",
+    "reorder_chunks_extremities",
+    "sanitize_roles_for_query",
+    "truncate_tool_output",
 ]

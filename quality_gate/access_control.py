@@ -6,7 +6,9 @@ import hashlib
 import hmac
 import time
 from dataclasses import dataclass
-from typing import Iterable, Optional, Sequence
+from typing import Any, Iterable, List, Optional, Sequence
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 @dataclass(frozen=True)
@@ -281,3 +283,122 @@ class RolePolicy:
                 f"max_impact_tier '{identity.max_impact_tier}'."
             )
         return True, "Agent authority verified."
+
+
+def sanitize_roles_for_query(
+    user_roles: Any,
+    known_roles: Optional[Iterable[str]] = None,
+) -> List[str]:
+    """
+    Fail-closed role sanitization for database/vector pre-filters.
+
+    Keeps only non-empty identifier-shaped strings (or members of `known_roles`),
+    rejecting SQL-injection payloads and non-string claims. Returns `[]` when
+    nothing survives so callers treat empty results as fail-closed.
+    """
+    if not isinstance(user_roles, (list, tuple, set)):
+        return []
+    allowed = (
+        frozenset(r.strip() for r in known_roles if isinstance(r, str) and r.strip())
+        if known_roles is not None
+        else frozenset()
+    )
+    cleaned: List[str] = []
+    for raw in user_roles:
+        if not isinstance(raw, str):
+            continue
+        role = raw.strip()
+        if not role:
+            continue
+        if role in allowed or role.isidentifier():
+            cleaned.append(role)
+    return cleaned
+
+
+class UserClaims(BaseModel):
+    """
+    Strictly validated user claims extracted from a verified OIDC/JWT payload.
+
+    Uses `extra="forbid"` and strips/lowercases identity fields and roles so
+    malformed or over-privileged claims fail closed before reaching RBAC paths.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    sub: str = Field(..., min_length=1, description="Subject identifier from JWT 'sub' claim")
+    email: Optional[str] = Field(default=None, description="User email from JWT 'email' claim")
+    roles: List[str] = Field(
+        default_factory=list,
+        description="Application roles extracted from token claims",
+    )
+    tenant_id: str = Field(
+        default="default",
+        min_length=1,
+        max_length=128,
+        description="Tenant identifier for multi-tenant isolation",
+    )
+    aud: Optional[str] = Field(default=None, description="Audience claim")
+    iss: Optional[str] = Field(default=None, description="Issuer claim")
+
+    @field_validator("roles", mode="before")
+    @classmethod
+    def normalize_roles(cls, v: Any) -> List[str]:
+        """Normalize role strings: lowercase, strip, drop empties."""
+        if v is None:
+            return []
+        if isinstance(v, str):
+            items = [item.strip() for item in v.split(",")]
+        elif isinstance(v, (list, tuple, set)):
+            items = [str(item).strip() for item in v]
+        else:
+            return []
+        return [item.lower() for item in items if item]
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: Optional[str]) -> Optional[str]:
+        """Lowercase and strip email."""
+        if v is None:
+            return None
+        return v.strip().lower()
+
+    @field_validator("sub", "aud", "iss", "tenant_id")
+    @classmethod
+    def strip_identity_fields(cls, v: Optional[str]) -> Optional[str]:
+        """Strip whitespace from identity fields."""
+        if v is None:
+            return None
+        return v.strip()
+
+    @field_validator("tenant_id", mode="before")
+    @classmethod
+    def normalize_tenant_id(cls, v: Any) -> str:
+        """Normalize tenant_id to lowercase, defaulting empty/None to 'default'."""
+        if v is None:
+            return "default"
+        cleaned = str(v).strip().lower()
+        return cleaned or "default"
+
+
+def claims_from_payload(payload: dict) -> UserClaims:
+    """
+    Build a validated `UserClaims` instance from a verified JWT payload dict.
+
+    Raises `pydantic.ValidationError` if the payload fails strict validation.
+    """
+    return UserClaims(
+        sub=payload.get("sub", ""),
+        email=payload.get("email"),
+        roles=payload.get("app_roles")
+        or payload.get("roles")
+        or payload.get("groups")
+        or payload.get("custom:roles")
+        or payload.get("custom_roles")
+        or [],
+        tenant_id=payload.get("tenant_id")
+        or payload.get("tid")
+        or payload.get("org_id")
+        or "default",
+        aud=payload.get("aud"),
+        iss=payload.get("iss"),
+    )

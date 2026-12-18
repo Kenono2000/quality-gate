@@ -1182,3 +1182,74 @@ class RuntimeToolPEP:
             violations=findings,
             audit_summary=f"Post-tool PEP '{tool_name}': {len(findings)} sanitization action(s).",
         )
+
+
+DEFAULT_MAX_TOOL_OUTPUT_CHARS = 1200
+DEFAULT_TRUNCATION_MARKER = "...[truncated]"
+
+
+def truncate_tool_output(
+    text: str,
+    max_chars: int = DEFAULT_MAX_TOOL_OUTPUT_CHARS,
+    marker: str = DEFAULT_TRUNCATION_MARKER,
+) -> str:
+    """Truncate tool output to `max_chars` with an explicit marker to prevent context flooding."""
+    if max_chars <= 0:
+        return marker if text else ""
+    if len(text) <= max_chars:
+        return text
+    keep = max(0, max_chars - len(marker))
+    return text[:keep] + marker
+
+
+class AgentLoopGuard:
+    """Hard step-cap and repeated-tool-call circuit breaker for autonomous agent loops."""
+
+    def __init__(
+        self,
+        max_steps: int = 12,
+        max_tool_repeats: int = 2,
+    ) -> None:
+        self.max_steps = max(1, max_steps)
+        self.max_tool_repeats = max(1, max_tool_repeats)
+        self._steps = 0
+        self._tool_counts: Dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    @property
+    def steps(self) -> int:
+        with self._lock:
+            return self._steps
+
+    def tool_count(self, tool_name: str) -> int:
+        with self._lock:
+            return self._tool_counts.get(tool_name, 0)
+
+    def record_step(self, tool_name: Optional[str] = None) -> GuardrailResult:
+        """Advance the step counter and check step-cap and repeat-tool-call ceilings."""
+        with self._lock:
+            self._steps += 1
+            violations: List[str] = []
+            if self._steps > self.max_steps:
+                violations.append(
+                    f"Agent loop exceeded max_steps ({self.max_steps})."
+                )
+            if tool_name:
+                count = self._tool_counts.get(tool_name, 0) + 1
+                self._tool_counts[tool_name] = count
+                if count > self.max_tool_repeats:
+                    violations.append(
+                        f"Tool '{tool_name}' called {count}x (exceeds max_tool_repeats={self.max_tool_repeats})."
+                    )
+            return GuardrailResult(
+                passed=len(violations) == 0,
+                violations=violations,
+                audit_summary=f"Loop step {self._steps}/{self.max_steps}"
+                + (f", tool={tool_name}" if tool_name else "")
+                + ".",
+            )
+
+    def reset(self) -> None:
+        with self._lock:
+            self._steps = 0
+            self._tool_counts.clear()
