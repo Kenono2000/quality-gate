@@ -1,1 +1,0 @@
-COPY t FROM PROGRAM 'id';

@@ -1,6 +1,0 @@
-services:
-  db:
-    environment:
-      POSTGRES_PASSWORD: letta
-    ports:
-      - "5432:5432"
