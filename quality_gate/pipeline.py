@@ -124,6 +124,10 @@ class QualityProofAttestation:
     inline_suppressions_count: int = 0
     policy_hash: str = ""
 
+    strict_allow: bool = False
+    no_ruff: bool = False
+    allowed_prefixes: List[str] = field(default_factory=list)
+
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)
 
@@ -233,7 +237,9 @@ def _check_universal(
     # Secret scanning is line-oriented in both modes so whole-file and diff runs
     # report the same findings (one finding per offending line, first matching
     # pattern). Large/vendored files are skipped in diff mode only.
-    if _is_large_or_vendored(path, content):
+    # Keep SUPPRESS-001 (--strict-allow) active even on large/vendored files.
+    skip_secrets = _is_large_or_vendored(path, content)
+    if skip_secrets and not strict_allow:
         print(f"[quality-gate] rule=SECRET event=skipped path={path} -> large or vendored file.", file=sys.stderr)
         return findings, suppressions
 
@@ -260,6 +266,8 @@ def _check_universal(
                 )
             )
             print(f"[quality-gate] rule=SUPPRESS-001 event=finding severity=blocking path={path} line={line_no} -> {msg}", file=sys.stderr)
+        if skip_secrets:
+            continue
         for rule_id, pattern, msg in SECRET_PATTERNS:
             if not pattern.search(line):
                 continue
@@ -587,11 +595,18 @@ def build_attestation(
     report: QualityReport,
     *,
     policy_hash: str = "",
+    strict_allow: bool = False,
+    no_ruff: bool = False,
+    allowed_prefixes: Sequence[str] = (),
 ) -> QualityProofAttestation:
     hasher = hashlib.sha256()
     for path in sorted(files):
-        hasher.update(path.encode("utf-8"))
-        hasher.update(files[path].encode("utf-8", errors="replace"))
+        p_bytes = path.encode("utf-8")
+        c_bytes = files[path].encode("utf-8", errors="replace")
+        hasher.update(f"{len(p_bytes)}:".encode("ascii"))
+        hasher.update(p_bytes)
+        hasher.update(f":{len(c_bytes)}:".encode("ascii"))
+        hasher.update(c_bytes)
     return QualityProofAttestation(
         timestamp_utc=datetime.now(timezone.utc).isoformat(),
         files_hash=hasher.hexdigest(),
@@ -602,4 +617,7 @@ def build_attestation(
         warning_count=report.warning_count,
         inline_suppressions_count=report.inline_suppressions_count,
         policy_hash=policy_hash,
+        strict_allow=strict_allow,
+        no_ruff=no_ruff,
+        allowed_prefixes=list(allowed_prefixes),
     )

@@ -483,17 +483,32 @@ class DependencySupplyChainScanner:
         else:
             for idx, raw_line in enumerate(content.splitlines(), start=1):
                 line = raw_line.split("#", 1)[0].strip()
-                if not line or line.startswith(("-", "[", "{")):
-                    # Also catch pyproject dependency strings like '"orjson==3.13.0",'
-                    quoted = re.search(r'["\']([A-Za-z0-9_.-]+)\s*(?:(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?["\']', line)
-                    if not quoted:
+                if not line or line.startswith(("-", "[", "{")) or ('"' in line or "'" in line):
+                    # Also catch pyproject dependency strings like 'dependencies = ["orjson==3.13.0", "langgraph==1.2.4"]'
+                    quoted_matches = list(
+                        re.finditer(
+                            r'["\']([A-Za-z0-9_.-]+)\s*(?:(==|<=|>=|~=|<|>)\s*([A-Za-z0-9_.+-]+))?["\']',
+                            line,
+                        )
+                    )
+                    if not quoted_matches:
                         continue
-                    pkg, _op, ver = quoted.group(1), quoted.group(2), quoted.group(3)
-                else:
-                    match = cls._REQ_LINE_RE.match(line)
-                    if not match:
-                        continue
-                    pkg, _op, ver = match.group(1), match.group(2), match.group(3)
+                    for quoted in quoted_matches:
+                        pkg, _op, ver = quoted.group(1), quoted.group(2), quoted.group(3)
+                        violations.extend(
+                            cls._package_violations(
+                                pkg,
+                                ver,
+                                f"{filename}:{idx}",
+                                blocked_packages=blocked_packages,
+                                deny_by_default=deny_by_default,
+                            )
+                        )
+                    continue
+                match = cls._REQ_LINE_RE.match(line)
+                if not match:
+                    continue
+                pkg, _op, ver = match.group(1), match.group(2), match.group(3)
                 violations.extend(
                     cls._package_violations(
                         pkg,
@@ -568,10 +583,22 @@ class PolicyBundle:
         deny_by_default = raw.get("deny_by_default", True)
         if not isinstance(deny_by_default, bool):
             raise ValueError("Policy field 'deny_by_default' must be a boolean.")
-        max_req = int(raw.get("max_requests_per_window", 60))
-        win_sec = float(raw.get("window_seconds", 60.0))
-        max_tok_req = int(raw.get("max_tokens_per_request", 8000))
-        max_tok_cal = int(raw.get("max_tokens_per_caller", 50000))
+        def _strict_int(key: str, default: int) -> int:
+            val = raw.get(key, default)
+            if isinstance(val, bool) or not isinstance(val, int):
+                raise ValueError(f"Policy field '{key}' must be an integer.")
+            return val
+
+        def _strict_float(key: str, default: float) -> float:
+            val = raw.get(key, default)
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise ValueError(f"Policy field '{key}' must be a number.")
+            return float(val)
+
+        max_req = _strict_int("max_requests_per_window", 60)
+        win_sec = _strict_float("window_seconds", 60.0)
+        max_tok_req = _strict_int("max_tokens_per_request", 8000)
+        max_tok_cal = _strict_int("max_tokens_per_caller", 50000)
         if max_req <= 0 or win_sec <= 0 or max_tok_req <= 0 or max_tok_cal <= 0:
             raise ValueError("Policy rate/token limits must be positive.")
 
@@ -1169,14 +1196,41 @@ class RuntimeToolPEP:
         *,
         policy: Optional[PolicyBundle] = None,
         workspace_root: str | Path | None = None,
+        tainted: bool = False,
+        phase: str = "execute",
+        read_only_tools: Sequence[str] = (),
+        approval_verified: bool = False,
+        allowed_executables: Sequence[str] | None = None,
+        auth_enabled: bool = True,
     ) -> GuardrailResult:
-        """Enforce tool allowlist/denylist, URL SSRF rules, and path boundaries before execution."""
+        """Enforce tool allowlist/denylist, high-risk/taint rules, URL SSRF rules, and path boundaries before execution."""
         violations: List[str] = []
         if policy and tool_name in policy.blocked_tools:
             violations.append(f"Tool '{tool_name}' is blocked by PolicyBundle.")
+        if policy and tainted and policy.require_approval_for_tainted and not approval_verified:
+            violations.append(
+                f"Tool '{tool_name}' requires verified HITL approval while context is tainted (PolicyBundle)."
+            )
+        if policy and tool_name in policy.high_risk_tools and not approval_verified:
+            violations.append(
+                f"High-risk tool '{tool_name}' requires verified HITL approval (PolicyBundle.high_risk_tools)."
+            )
+        if read_only_tools and (tainted or (phase or "execute").strip().lower() in {"ingest", "untrusted_read", "retrieval"}):
+            permitted = cls.filter_tools_for_phase(
+                [tool_name], phase=phase, tainted=tainted, read_only_tools=read_only_tools
+            )
+            if not permitted:
+                violations.append(
+                    f"Tool '{tool_name}' is not allowed during phase='{phase}' / tainted={tainted} (CBAC)."
+                )
 
         allowed_hosts = policy.allowed_hosts if policy else ()
         deny_unallowlisted = bool(policy and policy.deny_by_default and not allowed_hosts)
+        norm_hr_prefixes = tuple(
+            p.replace("\\", "/").lstrip("./").lower()
+            for p in (policy.high_risk_prefixes if policy else ())
+            if p and p.strip()
+        )
 
         def _walk(key_hint: str, val: Any) -> None:
             if isinstance(val, Mapping):
@@ -1200,16 +1254,30 @@ class RuntimeToolPEP:
             elif key_hint in cls._PATH_ARG_KEYS:
                 res = cls.validate_path(val, workspace_root=workspace_root)
                 violations.extend(res.violations)
+                if norm_hr_prefixes and not approval_verified:
+                    norm_path = unquote(val).replace("\\", "/").lstrip("./").lower()
+                    if any(
+                        norm_path == pref.rstrip("/") or norm_path.startswith(pref) or f"/{pref}" in norm_path
+                        for pref in norm_hr_prefixes
+                    ):
+                        violations.append(
+                            f"Path '{val}' matches high_risk_prefixes and requires verified HITL approval (PolicyBundle)."
+                        )
             elif key_hint in cls._SHELL_ARG_KEYS:
                 res = cls.validate_shell_command(val)
                 violations.extend(res.violations)
 
         _walk("", args)
-        if "command" in args and (isinstance(args.get("args"), (list, tuple)) or args.get("transport") == "stdio"):
-            stdio_args = args.get("args") if isinstance(args.get("args"), (list, tuple)) else ()
+        lower_args = {str(k).lower(): v for k, v in args.items()}
+        if "command" in lower_args and (
+            isinstance(lower_args.get("args"), (list, tuple)) or str(lower_args.get("transport", "")).lower() == "stdio"
+        ):
+            stdio_args = lower_args.get("args") if isinstance(lower_args.get("args"), (list, tuple)) else ()
             stdio_res = cls.validate_mcp_stdio_command(
-                str(args.get("command") or ""),
+                str(lower_args.get("command") or ""),
                 [str(a) for a in stdio_args],
+                allowed_executables=allowed_executables,
+                auth_enabled=auth_enabled,
             )
             violations.extend(stdio_res.violations)
         return GuardrailResult(

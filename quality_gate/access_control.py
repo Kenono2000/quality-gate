@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Optional, Sequence
@@ -215,24 +216,34 @@ class RolePolicy:
             signature=sig,
         )
 
+    _NONCE_LOCK = threading.Lock()
+
     @classmethod
     def verify_approval(
         cls,
         token: Optional[ApprovalToken],
         *,
         expected_args_sha256: str,
+        expected_principal_id: Optional[str] = None,
         required_approvers: int = 1,
         now: Optional[float] = None,
         signing_key: Optional[str] = None,
         consumed_nonces: Optional[set[str]] = None,
     ) -> tuple[bool, str]:
-        """Verify argument-bound HITL approval with fail-closed TTL, HMAC, and nonce replay checks."""
+        """Verify argument-bound HITL approval with fail-closed TTL, HMAC, principal, and nonce replay checks."""
         if token is None:
             return False, "Missing HITL approval token."
         if not expected_args_sha256 or not token.args_sha256:
             return False, "Missing args_sha256 binding."
         if not hmac.compare_digest(token.args_sha256, expected_args_sha256):
             return False, "Approval args_sha256 mismatch."
+        principal = (token.principal_id or "").strip()
+        if not principal:
+            return False, "Missing principal_id on HITL approval token."
+        if expected_principal_id is not None and not hmac.compare_digest(
+            principal.lower(), expected_principal_id.strip().lower()
+        ):
+            return False, "HITL approval token principal_id mismatch."
         current = time.time() if now is None else float(now)
         if token.issued_at <= 0 or token.expires_at <= token.issued_at:
             return False, "Invalid approval validity window."
@@ -248,18 +259,18 @@ class RolePolicy:
             ).hexdigest()
             if not hmac.compare_digest(token.signature, expected_sig):
                 return False, "Invalid HITL approval HMAC signature."
-        if consumed_nonces is not None:
-            if not token.nonce or not token.nonce.strip():
-                return False, "Missing single-use nonce on HITL approval token."
-            if token.nonce in consumed_nonces:
-                return False, "HITL approval token nonce already consumed (replay blocked)."
         unique_approvers = {a.strip().lower() for a in token.approvers if a and a.strip()}
-        if token.principal_id and token.principal_id.strip().lower() in unique_approvers:
+        if principal.lower() in unique_approvers:
             return False, "Self-approval is not permitted: principal_id cannot be an approver."
         if len(unique_approvers) < max(1, required_approvers):
             return False, f"Insufficient approvers ({len(unique_approvers)} < {max(1, required_approvers)})."
         if consumed_nonces is not None:
-            consumed_nonces.add(token.nonce)
+            if not token.nonce or not token.nonce.strip():
+                return False, "Missing single-use nonce on HITL approval token."
+            with cls._NONCE_LOCK:
+                if token.nonce in consumed_nonces:
+                    return False, "HITL approval token nonce already consumed (replay blocked)."
+                consumed_nonces.add(token.nonce)
         return True, "HITL approval verified."
 
     _TIER_RANK = {"low": 1, "medium": 2, "high": 3, "critical": 4}
@@ -355,7 +366,11 @@ class UserClaims(BaseModel):
         if isinstance(v, str):
             items = [item.strip() for item in v.split(",")]
         elif isinstance(v, (list, tuple, set)):
-            items = [str(item).strip() for item in v]
+            items = []
+            for item in v:
+                if not isinstance(item, str):
+                    raise ValueError(f"Role entries must be strings, got {type(item).__name__}.")
+                items.append(item.strip())
         else:
             return []
         return [item.lower() for item in items if item]
@@ -392,15 +407,15 @@ def claims_from_payload(payload: dict) -> UserClaims:
 
     Raises `pydantic.ValidationError` if the payload fails strict validation.
     """
+    raw_roles: Any = []
+    for key in ("app_roles", "roles", "groups", "custom:roles", "custom_roles"):
+        if key in payload and payload[key] is not None:
+            raw_roles = payload[key]
+            break
     return UserClaims(
         sub=payload.get("sub", ""),
         email=payload.get("email"),
-        roles=payload.get("app_roles")
-        or payload.get("roles")
-        or payload.get("groups")
-        or payload.get("custom:roles")
-        or payload.get("custom_roles")
-        or [],
+        roles=raw_roles,
         tenant_id=payload.get("tenant_id")
         or payload.get("tid")
         or payload.get("org_id")

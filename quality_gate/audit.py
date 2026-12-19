@@ -67,10 +67,12 @@ class AuditLogger:
         self.max_memory_events = max_memory_events
         self._events: List[AuditEvent] = []
         self._last_hash: str = "GENESIS"
+        self._chain_anchor_hash: str = "GENESIS"
         self._total_events: int = 0
         self._total_overrides: int = 0
         self._total_denials: int = 0
         self._total_approvals: int = 0
+        self._total_hitl_approvals: int = 0
         self._seen_policy_hashes: set[str] = set()
         if self.log_path is not None and self.log_path.exists():
             if not self.verify_file(self.log_path):
@@ -85,7 +87,7 @@ class AuditLogger:
                         policy_hash=row.get("policy_hash", ""),
                     )
                 self._last_hash = json.loads(lines[-1]).get("event_hash", "GENESIS")
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
 
     def _accumulate_counts(self, *, event_type: str, outcome: str, policy_hash: str) -> None:
         self._total_events += 1
@@ -95,6 +97,8 @@ class AuditLogger:
             self._total_denials += 1
         if outcome in {"approved", "allowed"}:
             self._total_approvals += 1
+        if outcome == "approved":
+            self._total_hitl_approvals += 1
         if policy_hash:
             self._seen_policy_hashes.add(policy_hash)
 
@@ -204,7 +208,8 @@ class AuditLogger:
             )
             self._events.append(event)
             if len(self._events) > self.max_memory_events:
-                self._events.pop(0)
+                evicted = self._events.pop(0)
+                self._chain_anchor_hash = evicted.event_hash
 
             if self.log_path is not None:
                 self.log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -219,11 +224,11 @@ class AuditLogger:
             return list(self._events)
 
     def verify_chain(self) -> bool:
-        """Verify the cryptographic hash chain of in-memory events."""
+        """Verify the cryptographic hash chain of in-memory events against GENESIS or eviction anchor."""
         with self._lock:
             if not self._events:
                 return True
-            expected_prev = self._events[0].prev_hash
+            expected_prev = self._chain_anchor_hash
             for ev in self._events:
                 if ev.prev_hash != expected_prev:
                     return False
@@ -248,34 +253,43 @@ class AuditLogger:
 
     def verify_file(self, log_path: Optional[Path] = None) -> bool:
         """Verify the full cryptographic hash chain of a JSONL audit log on disk."""
-        target = Path(log_path) if log_path is not None else self.log_path
-        if target is None or not target.exists():
+        lock = getattr(self, "_lock", None)
+        if lock is not None:
+            lock.acquire()
+        try:
+            target = Path(log_path) if log_path is not None else self.log_path
+            if target is None or not target.exists():
+                return True
+            expected_prev = "GENESIS"
+            for raw_line in target.read_text(encoding="utf-8").splitlines():
+                if not raw_line.strip():
+                    continue
+                row = json.loads(raw_line)
+                if row.get("prev_hash") != expected_prev:
+                    return False
+                payload = self._canonical_payload(
+                    timestamp=row["timestamp"],
+                    event_type=row["event_type"],
+                    actor=row["actor"],
+                    resource=row["resource"],
+                    action=row["action"],
+                    outcome=row["outcome"],
+                    details=row.get("details", {}),
+                    policy_hash=row.get("policy_hash", ""),
+                    principal_id=row.get("principal_id", ""),
+                    args_sha256=row.get("args_sha256", ""),
+                    trace_id=row.get("trace_id", ""),
+                    span_id=row.get("span_id", ""),
+                )
+                if self._compute_hash(payload, row["prev_hash"]) != row.get("event_hash"):
+                    return False
+                expected_prev = row["event_hash"]
             return True
-        expected_prev = "GENESIS"
-        for raw_line in target.read_text(encoding="utf-8").splitlines():
-            if not raw_line.strip():
-                continue
-            row = json.loads(raw_line)
-            if row.get("prev_hash") != expected_prev:
-                return False
-            payload = self._canonical_payload(
-                timestamp=row["timestamp"],
-                event_type=row["event_type"],
-                actor=row["actor"],
-                resource=row["resource"],
-                action=row["action"],
-                outcome=row["outcome"],
-                details=row.get("details", {}),
-                policy_hash=row.get("policy_hash", ""),
-                principal_id=row.get("principal_id", ""),
-                args_sha256=row.get("args_sha256", ""),
-                trace_id=row.get("trace_id", ""),
-                span_id=row.get("span_id", ""),
-            )
-            if self._compute_hash(payload, row["prev_hash"]) != row.get("event_hash"):
-                return False
-            expected_prev = row["event_hash"]
-        return True
+        finally:
+            if lock is not None:
+                lock.release()
+
+    _ALLOWED_OVERRIDE_DECISIONS = frozenset({"approved", "denied", "modified", "overridden", "rejected"})
 
     def record_human_override(
         self,
@@ -288,18 +302,27 @@ class AuditLogger:
         policy_hash: str = "",
         principal_id: str = "",
         args_sha256: str = "",
+        trace_id: str = "",
+        span_id: str = "",
     ) -> AuditEvent:
         """Record a NIST SI RMF 2.0 (SP 2400-101.ipd) human-override telemetry event."""
+        norm_decision = (human_decision or "").strip().lower()
+        if norm_decision not in self._ALLOWED_OVERRIDE_DECISIONS:
+            raise ValueError(
+                f"Invalid human_decision '{human_decision}'; expected one of {sorted(self._ALLOWED_OVERRIDE_DECISIONS)}."
+            )
         return self.record(
             event_type="human_override",
             actor=actor,
             resource=resource,
             action=model_action,
-            outcome=human_decision,
+            outcome=norm_decision,
             details={"override_reason": override_reason, "framework": "NIST-SI-RMF-2.0"},
             policy_hash=policy_hash,
             principal_id=principal_id,
             args_sha256=args_sha256,
+            trace_id=trace_id,
+            span_id=span_id,
         )
 
     def override_stats(self) -> Dict[str, int]:
@@ -308,9 +331,9 @@ class AuditLogger:
             return {"total_events": self._total_events, "human_overrides": self._total_overrides}
 
     def approval_fatigue_metrics(self, *, min_approvals: int = 10, min_override_rate: float = 0.05) -> Dict[str, Any]:
-        """Detect potential HITL rubber-stamping / approval fatigue across recorded decisions."""
+        """Detect potential HITL rubber-stamping / approval fatigue across HITL decisions."""
         with self._lock:
-            approvals = self._total_approvals
+            approvals = self._total_hitl_approvals
             overrides = self._total_overrides
             total_decisions = approvals + overrides
             override_rate = round(overrides / total_decisions, 4) if total_decisions else 0.0
@@ -324,8 +347,8 @@ class AuditLogger:
 
     def export_compliance_evidence(self) -> Dict[str, Any]:
         """Export tamper-evident decision & policy provenance summary (EN 18286 / ISO 42001 / NIST SP 2400)."""
-        chain_valid = self.verify_chain() and self.verify_file()
         with self._lock:
+            chain_valid = self.verify_chain() and self.verify_file()
             return {
                 "total_events": self._total_events,
                 "chain_valid": chain_valid,

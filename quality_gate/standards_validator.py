@@ -17,12 +17,12 @@ _FILE_URI_RE = re.compile(r"file:///")
 _HTML_ANCHOR_RE = re.compile(r"<a\s+id=[\"'][^\"']*[\"']\s*>\s*</a>", re.IGNORECASE)
 _SQL_COPY_PROGRAM_RE = re.compile(r"(?is)\bCOPY\b[^;]*\b(?:FROM|TO)\s+PROGRAM\b")
 _SQL_UNSAFE_PL_RE = re.compile(r"(?is)\bLANGUAGE\s+(?:plpython3?u|plperlu|c)\b")
+_SQL_UNSAFE_FILE_FN_RE = re.compile(r"(?i)\b(?:pg_read_file|pg_read_binary_file|pg_write_file|lo_import|lo_export)\s*\(")
 _COMPOSE_WILDCARD_DB_PORT_RE = re.compile(
-    r"""^\s*-\s*["']?(?:0\.0\.0\.0:)?(?:5432:5432|6379:6379|5432|6379)["']?\s*$""",
-    re.MULTILINE,
+    r"""(?im)^\s*(?:-\s*["']?(?:0\.0\.0\.0:|\[::\]:)?(?:\d+:)?(?:5432|6379|3306|27017)(?::(?:5432|6379|3306|27017))?["']?|published\s*:\s*["']?(?:5432|6379|3306|27017)["']?)\s*$"""
 )
 _COMPOSE_DEFAULT_PASS_RE = re.compile(
-    r"""(?im)^\s*(?:POSTGRES_PASSWORD|PGPASSWORD|REDIS_PASSWORD)\s*:\s*["']?(?!\$\{)[^"'\s#]+["']?\s*$"""
+    r"""(?im)^\s*(?:-\s*)?(?:POSTGRES_PASSWORD|PGPASSWORD|REDIS_PASSWORD|MYSQL_ROOT_PASSWORD)\s*[:=]\s*["']?(?!\$\{)[^"'\s#]+["']?\s*$"""
 )
 
 
@@ -50,6 +50,10 @@ def validate_sql_security(content: str, path: str = "schema.sql") -> list[str]:
     if _SQL_UNSAFE_PL_RE.search(content):
         errors.append(
             f"{path}: untrusted PostgreSQL procedural language (plpythonu/plperlu/C) is disallowed."
+        )
+    if _SQL_UNSAFE_FILE_FN_RE.search(content):
+        errors.append(
+            f"{path}: server-side filesystem SQL function (pg_read_file/pg_write_file/lo_import/lo_export) is disallowed."
         )
     return errors
 

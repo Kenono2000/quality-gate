@@ -194,7 +194,14 @@ def main(argv: List[str] | None = None) -> int:
         prove_path = Path(args.prove)
         prove_path.parent.mkdir(parents=True, exist_ok=True)
         prove_path.write_text(
-            build_attestation(files, report, policy_hash=policy_hash).to_json(),
+            build_attestation(
+                files,
+                report,
+                policy_hash=policy_hash,
+                strict_allow=args.strict_allow,
+                no_ruff=args.no_ruff,
+                allowed_prefixes=args.allow_prefix or (),
+            ).to_json(),
             encoding="utf-8",
         )
 

@@ -264,7 +264,11 @@ class RAGTriadEvaluator:
             return 1.0, ["Model recognized authorized context does not contain sufficient information."]
 
         citations = GroundingGuardrail.CITATION_PATTERN.findall(clean_answer)
-        valid_chunk_indices = {str(c.get("chunk_index", 0)) for c in context_chunks if c}
+        valid_pairs = {
+            (str(c.get("title", "")).strip().lower(), str(c.get("chunk_index", 0)))
+            for c in context_chunks
+            if c
+        }
         chunk_texts = [
             f"{c.get('title', '')} {c.get('content', '') or c.get('text', '')}".lower()
             for c in context_chunks
@@ -277,11 +281,14 @@ class RAGTriadEvaluator:
             citation_factor = 0.30
             diagnostics.append("Missing explicit citations in format [Doc: <Title>, Chunk <Index>].")
         else:
-            cited_indices = [idx for _, idx in citations]
-            valid_citations = [idx for idx in cited_indices if idx in valid_chunk_indices]
+            valid_citations = [
+                (title, idx)
+                for title, idx in citations
+                if (title.strip().lower(), str(idx).strip()) in valid_pairs
+            ]
             citation_factor = (len(valid_citations) / len(citations)) if citations else 0.0
             if len(valid_citations) < len(citations):
-                diagnostics.append("Hallucinated citation indices detected not present in retrieved context.")
+                diagnostics.append("Hallucinated citation (title, chunk_index) pairs detected not present in retrieved context.")
 
         sentences = extract_sentences(clean_answer)
         if not sentences:
@@ -411,8 +418,13 @@ class RAGTriadEvaluator:
         )
         low_confidence_retrieval = False
         if sim_floor > 0.0 and context_chunks:
-            sims = [float(c.get("similarity", 0.0)) for c in context_chunks if c.get("similarity") is not None]
-            if sims and max(sims) < sim_floor:
+            sims = [float(c["similarity"]) for c in context_chunks if c and c.get("similarity") is not None]
+            if not sims:
+                low_confidence_retrieval = True
+                triad.diagnostics.append(
+                    f"Application-layer confidence gate: chunks missing similarity scores (floor {sim_floor:.3f}, fail-closed)."
+                )
+            elif max(sims) < sim_floor:
                 low_confidence_retrieval = True
                 triad.diagnostics.append(
                     f"Application-layer confidence gate: max chunk similarity {max(sims):.3f} < floor {sim_floor:.3f}."

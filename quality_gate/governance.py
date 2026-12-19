@@ -242,14 +242,19 @@ class UntrustedContentSanitizer:
         ),
     )
 
+    _INVISIBLE_CHARS_RE = re.compile(r"[\U000e0000-\U000e007f\u200b-\u200f\ufeff]")
+
     def __init__(self) -> None:
         self._compiled = [
             (name, re.compile(pat)) for name, pat in self.INJECTION_PATTERNS
         ]
 
     def sanitize(self, text: str) -> GovernanceResult:
-        sanitized = text
+        normalized = self._INVISIBLE_CHARS_RE.sub("", text)
+        sanitized = normalized
         found: list[str] = []
+        if normalized != text:
+            found.append("invisible_unicode_smuggling")
         for name, rx in self._compiled:
             if rx.search(sanitized):
                 found.append(name)
@@ -329,18 +334,45 @@ class GovernancePipeline:
         if pii_entities is not None:
             self.context_pii[key] = tuple(pii_entities)
 
+    _ALLOWED_CONTEXT_KEYS = frozenset(
+        {"domain", "blocked_patterns", "required_disclaimer", "require_approval_on_violation", "pii_redaction", "description"}
+    )
+    _MAX_PATTERN_LEN = 256
+
     def load_context_rules(self, path: str | Path) -> None:
-        """Dynamically load context rules (patterns, disclaimer, PII, approval) from JSON."""
+        """Dynamically load context rules with strict schema and regex safety validation."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        for ctx, cfg in data.get("contexts", {}).items():
-            key = ctx.lower()
-            self.context_guards[key] = ResponsePolicyGuard.from_config(cfg)
+        if not isinstance(data, dict) or not isinstance(data.get("contexts"), dict):
+            raise ValueError("Context rules JSON must be an object with a 'contexts' object.")
+        staged_guards: dict[str, ResponsePolicyGuard] = {}
+        staged_pii: dict[str, tuple[str, ...]] = {}
+        for ctx, cfg in data["contexts"].items():
+            if not isinstance(cfg, dict):
+                raise ValueError(f"Context '{ctx}' config must be a JSON object.")
+            unknown = sorted(set(cfg.keys()) - self._ALLOWED_CONTEXT_KEYS)
+            if unknown:
+                raise ValueError(f"Unknown key(s) in context '{ctx}' rules (fail-closed): {unknown}")
+            for item in cfg.get("blocked_patterns", ()):
+                if not isinstance(item, dict) or "name" not in item or "pattern" not in item:
+                    raise ValueError(f"Invalid blocked_patterns entry in context '{ctx}'.")
+                pat = str(item["pattern"])
+                if len(pat) > self._MAX_PATTERN_LEN:
+                    raise ValueError(f"Pattern '{item['name']}' in context '{ctx}' exceeds max length {self._MAX_PATTERN_LEN}.")
+                if re.search(r"\([^)]*[+*][^)]*\)[+*]", pat):
+                    raise ValueError(f"Potentially catastrophic nested quantifier in pattern '{item['name']}'.")
+                re.compile(pat, re.IGNORECASE)
+            key = str(ctx).strip().lower()
+            staged_guards[key] = ResponsePolicyGuard.from_config(cfg)
             if "pii_redaction" in cfg:
-                self.context_pii[key] = tuple(
+                if not isinstance(cfg["pii_redaction"], list):
+                    raise ValueError(f"'pii_redaction' in context '{ctx}' must be a list.")
+                staged_pii[key] = tuple(
                     str(entity).strip().lower()
-                    for entity in cfg.get("pii_redaction", ())
+                    for entity in cfg["pii_redaction"]
                     if str(entity).strip()
                 )
+        self.context_guards.update(staged_guards)
+        self.context_pii.update(staged_pii)
 
     def _evaluate(
         self,
