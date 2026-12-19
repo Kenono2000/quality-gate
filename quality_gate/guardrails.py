@@ -543,6 +543,10 @@ class PolicyBundle:
     high_risk_prefixes: Tuple[str, ...] = ("schema.sql", ".env", ".github/workflows/")
     require_approval_for_tainted: bool = True
     deny_by_default: bool = True
+    allowed_models: Tuple[str, ...] = ()
+    blocked_models: Tuple[str, ...] = ()
+    allow_fallback_models: Tuple[str, ...] = ()
+    min_model_release_age_days: int = 0
 
     _ALLOWED_KEYS = frozenset(
         {
@@ -559,6 +563,10 @@ class PolicyBundle:
             "high_risk_prefixes",
             "require_approval_for_tainted",
             "deny_by_default",
+            "allowed_models",
+            "blocked_models",
+            "allow_fallback_models",
+            "min_model_release_age_days",
         }
     )
 
@@ -599,8 +607,11 @@ class PolicyBundle:
         win_sec = _strict_float("window_seconds", 60.0)
         max_tok_req = _strict_int("max_tokens_per_request", 8000)
         max_tok_cal = _strict_int("max_tokens_per_caller", 50000)
+        min_model_age = _strict_int("min_model_release_age_days", 0)
         if max_req <= 0 or win_sec <= 0 or max_tok_req <= 0 or max_tok_cal <= 0:
             raise ValueError("Policy rate/token limits must be positive.")
+        if min_model_age < 0:
+            raise ValueError("Policy field 'min_model_release_age_days' must be non-negative.")
 
         def _str_tuple(val: Any) -> Tuple[str, ...]:
             if val is None:
@@ -625,6 +636,10 @@ class PolicyBundle:
             ),
             require_approval_for_tainted=require_tainted,
             deny_by_default=deny_by_default,
+            allowed_models=_str_tuple(raw.get("allowed_models")),
+            blocked_models=_str_tuple(raw.get("blocked_models")),
+            allow_fallback_models=_str_tuple(raw.get("allow_fallback_models")),
+            min_model_release_age_days=min_model_age,
         )
 
     @classmethod
@@ -1150,6 +1165,71 @@ class RuntimeToolPEP:
         if parsed.scheme.lower() != "https" or not parsed.netloc:
             return GuardrailResult(passed=False, violations=[f"Webhook target must be an absolute https:// URL (got '{raw}', CVE-2026-55235)."], audit_summary="Webhook rejected.")
         return cls.validate_url(raw, allowed_hosts=allowed_hosts)
+
+    @classmethod
+    def validate_model_selection(
+        cls,
+        model_id: str,
+        *,
+        policy: Optional[PolicyBundle] = None,
+        is_fallback: bool = False,
+        user_visible: bool = True,
+        opt_in_approved: bool = False,
+        release_age_days: Optional[int] = None,
+    ) -> GuardrailResult:
+        """Enforce PolicyBundle model allowlist, blocklist, fallback visibility, and release cooling-off."""
+        norm = (model_id or "").strip().lower()
+        violations: List[str] = []
+        if not norm:
+            violations.append("Model selection requires a non-empty model_id.")
+            return GuardrailResult(passed=False, violations=violations, audit_summary="Model selection rejected.")
+
+        if policy is not None:
+            blocked = {m.strip().lower() for m in policy.blocked_models if m and m.strip()}
+            allowed = {m.strip().lower() for m in policy.allowed_models if m and m.strip()}
+            allowed_fb = {m.strip().lower() for m in policy.allow_fallback_models if m and m.strip()}
+            if norm in blocked:
+                violations.append(f"Model '{model_id}' is blocked by PolicyBundle.blocked_models.")
+            if is_fallback:
+                if not user_visible:
+                    violations.append(
+                        f"Silent model fallback to '{model_id}' is prohibited; fallback must be user_visible=True."
+                    )
+                if allowed_fb and norm not in allowed_fb:
+                    violations.append(
+                        f"Fallback model '{model_id}' is not in PolicyBundle.allow_fallback_models."
+                    )
+                elif not allowed_fb and allowed and norm not in allowed:
+                    violations.append(
+                        f"Fallback model '{model_id}' is not in PolicyBundle.allowed_models."
+                    )
+                elif not allowed_fb and not allowed and policy.deny_by_default and not opt_in_approved:
+                    violations.append(
+                        f"Fallback model '{model_id}' requires explicit opt_in_approved=True under deny_by_default."
+                    )
+            elif allowed and norm not in allowed:
+                violations.append(f"Model '{model_id}' is not in PolicyBundle.allowed_models.")
+
+            if policy.min_model_release_age_days > 0:
+                if release_age_days is None:
+                    violations.append(
+                        f"Model '{model_id}' requires release_age_days >= {policy.min_model_release_age_days} (cooling-off)."
+                    )
+                elif isinstance(release_age_days, bool) or release_age_days < policy.min_model_release_age_days:
+                    violations.append(
+                        f"Model '{model_id}' release age ({release_age_days}d) is below cooling-off minimum "
+                        f"({policy.min_model_release_age_days}d)."
+                    )
+        elif is_fallback and not user_visible:
+            violations.append(
+                f"Silent model fallback to '{model_id}' is prohibited; fallback must be user_visible=True."
+            )
+
+        return GuardrailResult(
+            passed=len(violations) == 0,
+            violations=violations,
+            audit_summary=f"Model selection '{model_id}': {len(violations)} violation(s).",
+        )
 
     @classmethod
     def filter_tools_for_phase(

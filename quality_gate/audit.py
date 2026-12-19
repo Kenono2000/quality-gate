@@ -35,6 +35,26 @@ def extract_otel_context(traceparent: Optional[str] = None) -> Tuple[str, str]:
 
 
 @dataclass(frozen=True)
+class FallbackDecision:
+    """Explicit transparency contract for model routing/downgrade decisions."""
+
+    original_model: str
+    effective_model: str
+    reason_code: str
+    user_visible: bool = True
+    opt_in_approved: bool = False
+    policy_hash: str = ""
+
+    @property
+    def is_downgrade(self) -> bool:
+        return self.original_model.strip().lower() != self.effective_model.strip().lower()
+
+    @property
+    def is_silent(self) -> bool:
+        return self.is_downgrade and not self.user_visible
+
+
+@dataclass(frozen=True)
 class AuditEvent:
     """Immutable, hash-chained audit event."""
 
@@ -73,6 +93,8 @@ class AuditLogger:
         self._total_denials: int = 0
         self._total_approvals: int = 0
         self._total_hitl_approvals: int = 0
+        self._total_fallbacks: int = 0
+        self._total_silent_fallbacks: int = 0
         self._seen_policy_hashes: set[str] = set()
         if self.log_path is not None and self.log_path.exists():
             if not self.verify_file(self.log_path):
@@ -85,14 +107,26 @@ class AuditLogger:
                         event_type=row.get("event_type", ""),
                         outcome=row.get("outcome", ""),
                         policy_hash=row.get("policy_hash", ""),
+                        details=row.get("details"),
                     )
                 self._last_hash = json.loads(lines[-1]).get("event_hash", "GENESIS")
         self._lock = threading.RLock()
 
-    def _accumulate_counts(self, *, event_type: str, outcome: str, policy_hash: str) -> None:
+    def _accumulate_counts(
+        self,
+        *,
+        event_type: str,
+        outcome: str,
+        policy_hash: str,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
         self._total_events += 1
         if event_type == "human_override":
             self._total_overrides += 1
+        if event_type == "model_fallback":
+            self._total_fallbacks += 1
+            if details and bool(details.get("silent_fallback", False)):
+                self._total_silent_fallbacks += 1
         if outcome in {"denied", "blocked", "rejected"}:
             self._total_denials += 1
         if outcome in {"approved", "allowed"}:
@@ -205,6 +239,7 @@ class AuditLogger:
                 event_type=event_type,
                 outcome=outcome,
                 policy_hash=policy_hash,
+                details=safe_details,
             )
             self._events.append(event)
             if len(self._events) > self.max_memory_events:
@@ -325,6 +360,103 @@ class AuditLogger:
             span_id=span_id,
         )
 
+    def record_model_fallback(
+        self,
+        *,
+        actor: str,
+        resource: str,
+        original_model: str,
+        effective_model: str,
+        reason_code: str,
+        user_visible: bool = True,
+        opt_in_approved: bool = False,
+        allow_silent_fallback: bool = False,
+        require_opt_in: bool = False,
+        policy_hash: str = "",
+        principal_id: str = "",
+        args_sha256: str = "",
+        trace_id: str = "",
+        span_id: str = "",
+    ) -> AuditEvent:
+        """Record a model fallback/downgrade decision and fail closed on silent degradation."""
+        orig = (original_model or "").strip()
+        eff = (effective_model or "").strip()
+        reason = (reason_code or "").strip()
+        if not orig or not eff or not reason:
+            raise ValueError("original_model, effective_model, and reason_code must be non-empty.")
+        decision = FallbackDecision(
+            original_model=orig,
+            effective_model=eff,
+            reason_code=reason,
+            user_visible=bool(user_visible),
+            opt_in_approved=bool(opt_in_approved),
+            policy_hash=policy_hash,
+        )
+        details: Dict[str, Any] = {
+            "original_model": decision.original_model,
+            "effective_model": decision.effective_model,
+            "reason_code": decision.reason_code,
+            "user_visible": decision.user_visible,
+            "opt_in_approved": decision.opt_in_approved,
+            "silent_fallback": decision.is_silent,
+        }
+        if decision.is_silent and not allow_silent_fallback:
+            self.record(
+                event_type="model_fallback",
+                actor=actor,
+                resource=resource,
+                action="fallback_check",
+                outcome="blocked",
+                details=details,
+                policy_hash=policy_hash,
+                principal_id=principal_id,
+                args_sha256=args_sha256,
+                trace_id=trace_id,
+                span_id=span_id,
+            )
+            raise ValueError(
+                f"Silent model fallback from '{orig}' to '{eff}' is prohibited (reason='{reason}')."
+            )
+        if decision.is_downgrade and require_opt_in and not decision.opt_in_approved:
+            self.record(
+                event_type="model_fallback",
+                actor=actor,
+                resource=resource,
+                action="fallback_check",
+                outcome="denied",
+                details=details,
+                policy_hash=policy_hash,
+                principal_id=principal_id,
+                args_sha256=args_sha256,
+                trace_id=trace_id,
+                span_id=span_id,
+            )
+            raise ValueError(
+                f"Model fallback from '{orig}' to '{eff}' requires explicit opt_in_approved=True."
+            )
+        outcome = "fallback_applied" if decision.is_downgrade else "no_fallback"
+        return self.record(
+            event_type="model_fallback",
+            actor=actor,
+            resource=resource,
+            action="fallback_check",
+            outcome=outcome,
+            details=details,
+            policy_hash=policy_hash,
+            principal_id=principal_id,
+            args_sha256=args_sha256,
+            trace_id=trace_id,
+            span_id=span_id,
+        )
+
+    def fallback_stats(self) -> Dict[str, int]:
+        """Return counts of recorded model fallbacks and silent fallback attempts."""
+        with self._lock:
+            return {
+                "total_fallbacks": self._total_fallbacks,
+                "silent_fallbacks": self._total_silent_fallbacks,
+            }
+
     def override_stats(self) -> Dict[str, int]:
         """Return counts of total events (including evicted) and recorded human overrides."""
         with self._lock:
@@ -355,6 +487,8 @@ class AuditLogger:
                 "human_overrides": self._total_overrides,
                 "denials": self._total_denials,
                 "approvals": self._total_approvals,
+                "model_fallbacks": self._total_fallbacks,
+                "silent_fallbacks": self._total_silent_fallbacks,
                 "policy_hashes": sorted(self._seen_policy_hashes),
                 "standards": ["NIST-SI-RMF-2.0", "NIST-SP-2400-101.ipd", "EN-18286:2026", "ISO/IEC-42001", "EU-CRA-2026"],
             }

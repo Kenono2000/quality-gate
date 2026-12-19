@@ -9,7 +9,7 @@ from quality_gate.access_control import (
     claims_from_payload,
     sanitize_roles_for_query,
 )
-from quality_gate.audit import AuditEvent, AuditLogger, extract_otel_context
+from quality_gate.audit import AuditEvent, AuditLogger, FallbackDecision, extract_otel_context
 from quality_gate.guardrails import (
     AgentLoopGuard,
     DependencySupplyChainScanner,
@@ -50,6 +50,7 @@ __all__ = [
     "AutonomyMaturityEvaluator",
     "DependencySupplyChainScanner",
     "FactoryReadinessReport",
+    "FallbackDecision",
     "Finding",
     "GroundingGuardrail",
     "GuardrailResult",
