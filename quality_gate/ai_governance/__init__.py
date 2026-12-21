@@ -4,18 +4,54 @@ Reusable implementation of NIST AI RMF (Govern, Map, Measure, Manage),
 ISO/IEC 42001 AIMS, and EU CRA secure-by-default controls.
 
 Submodules:
-    contracts    - @runtime_checkable structural subtyping protocols (PEP 544).
-    schemas      - Pydantic V2 models with extra="forbid".
-    rules        - Composable invariant rules ((passed, detail) functions).
-    validators   - Global AST/static scanners (zero dynamic execution).
-    rbac         - Reusable role sanitization and RBAC pre-filtering.
-    pipeline     - Integration hooks into the quality-gate pipeline/CLI.
+    ast_policy        - Zero AST dynamic execution scanner (eval/exec/compile/etc).
+    contracts         - @runtime_checkable structural subtyping protocols (PEP 544).
+    human_in_the_loop - Human-in-the-loop / agent runtime guardrails (HITL).
+    pipeline          - Integration hooks into the quality-gate pipeline/CLI.
+    prompt_injection  - Prompt-injection / untrusted-content filtering.
+    rbac              - Reusable role sanitization and RBAC pre-filtering.
+    rules             - Composable invariant rules ((passed, detail) functions).
+    schemas           - Pydantic V2 models with extra="forbid".
+    validators        - Global AST/static scanners (zero dynamic execution).
 """
 
 from __future__ import annotations
 
+from quality_gate.ai_governance.ast_policy import (
+    EXTENDED_BANNED_ATTR_CALLS,
+    EXTENDED_BANNED_CALLS,
+    LEGITIMATE_COMPILE_CONTEXTS,
+    PolicyResult,
+    SUBPROCESS_FUNCS,
+    scan_directory as ast_scan_directory,
+    scan_file as ast_scan_file,
+    scan_source,
+)
 from quality_gate.ai_governance.contracts import VectorSearchProvider
+from quality_gate.ai_governance.human_in_the_loop import (
+    ApprovalCard,
+    DEFAULT_APPROVED_CALLERS,
+    DEFAULT_STEP_CAP,
+    DEFAULT_TIME_BUDGET_SECONDS,
+    DEFAULT_TOKEN_BUDGET,
+    InvestigationGuardrails,
+    RemediationDecision,
+    RemediationRequest,
+    RunBudgets,
+    fence_tool_output,
+)
 from quality_gate.ai_governance.pipeline import run_governance_gate
+from quality_gate.ai_governance.prompt_injection import (
+    DEFAULT_INJECTION_PATTERNS,
+    DEFAULT_MODERATION_PATTERNS,
+    DEFAULT_PII_PATTERNS,
+    PromptInjectionGuard,
+    PromptInjectionResult,
+    redact_pii,
+    sanitize_chunks,
+    sanitize_untrusted_chunk,
+    scan_text,
+)
 from quality_gate.ai_governance.rbac import (
     RBACPreFilter,
     RoleSanitizer,
@@ -39,19 +75,56 @@ from quality_gate.ai_governance.schemas import (
     SecureBaseModel,
     UserClaims,
 )
-from quality_gate.ai_governance.validators import BANNED_CALLS, scan_directory, scan_file
+from quality_gate.ai_governance.validators import (
+    BANNED_CALLS,
+    BANNED_ATTR_CALLS,
+    scan_directory,
+    scan_file,
+    SKIP_DIRS,
+)
 
 __all__ = [
-    "BANNED_CALLS",
+    # ast_policy
+    "EXTENDED_BANNED_ATTR_CALLS",
+    "EXTENDED_BANNED_CALLS",
+    "LEGITIMATE_COMPILE_CONTEXTS",
+    "PolicyResult",
+    "SUBPROCESS_FUNCS",
+    "ast_scan_directory",
+    "ast_scan_file",
+    "scan_source",
+    # contracts
+    "VectorSearchProvider",
+    # human_in_the_loop
+    "ApprovalCard",
+    "DEFAULT_APPROVED_CALLERS",
+    "DEFAULT_STEP_CAP",
+    "DEFAULT_TIME_BUDGET_SECONDS",
+    "DEFAULT_TOKEN_BUDGET",
+    "InvestigationGuardrails",
+    "RemediationDecision",
+    "RemediationRequest",
+    "RunBudgets",
+    "fence_tool_output",
+    # pipeline
+    "run_governance_gate",
+    # prompt_injection
+    "DEFAULT_INJECTION_PATTERNS",
+    "DEFAULT_MODERATION_PATTERNS",
+    "DEFAULT_PII_PATTERNS",
+    "PromptInjectionGuard",
+    "PromptInjectionResult",
+    "redact_pii",
+    "sanitize_chunks",
+    "sanitize_untrusted_chunk",
+    "scan_text",
+    # rbac
     "RBACPreFilter",
     "RoleSanitizer",
-    "RULE_REGISTRY",
-    "SearchRequest",
-    "SearchResponse",
-    "SecureBaseModel",
-    "UserClaims",
-    "VectorSearchProvider",
     "build_allowed_roles_sql",
+    "sanitize_roles_for_query",
+    # rules
+    "RULE_REGISTRY",
     "evaluate_all",
     "evaluate_rule",
     "rule_adapter_satisfies_protocol",
@@ -60,8 +133,15 @@ __all__ = [
     "rule_no_dynamic_execution",
     "rule_protocol_is_runtime_checkable",
     "rule_search_is_coroutine",
-    "run_governance_gate",
-    "sanitize_roles_for_query",
+    # schemas
+    "SearchRequest",
+    "SearchResponse",
+    "SecureBaseModel",
+    "UserClaims",
+    # validators
+    "BANNED_CALLS",
+    "BANNED_ATTR_CALLS",
     "scan_directory",
     "scan_file",
+    "SKIP_DIRS",
 ]
