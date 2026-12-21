@@ -16,7 +16,11 @@ from typing import List, Optional, Sequence, Set
 
 from quality_gate.ai_governance.validators import (
     BANNED_ATTR_CALLS as BASE_BANNED_ATTR_CALLS,
+)
+from quality_gate.ai_governance.validators import (
     BANNED_CALLS as BASE_BANNED_CALLS,
+)
+from quality_gate.ai_governance.validators import (
     SKIP_DIRS,
 )
 

@@ -14,13 +14,13 @@ and models via fixtures.
 """
 from __future__ import annotations
 
-import asyncio
 import pytest
+from pydantic import ValidationError
 
+from quality_gate.ai_governance.ast_policy import scan_source
 from quality_gate.ai_governance.contracts import VectorSearchProvider
 from quality_gate.ai_governance.human_in_the_loop import (
     InvestigationGuardrails,
-    RemediationDecision,
     RemediationRequest,
     RunBudgets,
     fence_tool_output,
@@ -32,8 +32,6 @@ from quality_gate.ai_governance.prompt_injection import (
     scan_text,
 )
 from quality_gate.ai_governance.rbac import (
-    RBACPreFilter,
-    RoleSanitizer,
     build_allowed_roles_sql,
     sanitize_roles_for_query,
 )
@@ -46,9 +44,7 @@ from quality_gate.ai_governance.rules import (
     rule_protocol_is_runtime_checkable,
     rule_search_is_coroutine,
 )
-from quality_gate.ai_governance.schemas import SearchRequest, UserClaims
-from quality_gate.ai_governance.ast_policy import scan_source, PolicyResult
-
+from quality_gate.ai_governance.schemas import SearchRequest
 
 # ---------------------------------------------------------------------------
 # Fixture: downstream projects override this with their real adapters/models
@@ -149,7 +145,7 @@ def test_adapters_are_isinstance_protocol(adapters):
 # ---------------------------------------------------------------------------
 
 def test_search_request_forbids_extra_fields():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         SearchRequest(
             query_text="hi",
             query_vector=[0.1],
