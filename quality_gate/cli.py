@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List
 
+from quality_gate.ai_governance.pipeline import format_governance_report, run_governance_gate
 from quality_gate.guardrails import PolicyBundle
 from quality_gate.maturity import AutonomyMaturityEvaluator
 from quality_gate.pipeline import (
@@ -141,6 +142,11 @@ def main(argv: List[str] | None = None) -> int:
         help="Emit SARIF 2.1.0 JSON to PATH ('-' or no value writes to stdout).",
     )
     parser.add_argument("--maturity", action="store_true", help="Evaluate Factory.ai AMM repository maturity.")
+    parser.add_argument(
+        "--ai-governance",
+        action="store_true",
+        help="Run NIST AI RMF / ISO 42001 / EU CRA governance gate on target paths.",
+    )
     args = parser.parse_args(argv)
 
     if args.maturity:
@@ -148,6 +154,12 @@ def main(argv: List[str] | None = None) -> int:
         maturity_report = AutonomyMaturityEvaluator.evaluate_repository(target)
         print(json.dumps(maturity_report.model_dump(), indent=2))
         return 0 if maturity_report.is_agent_ready else 1
+
+    if args.ai_governance:
+        target = Path(args.paths[0]) if args.paths else Path(".")
+        report = run_governance_gate(target)
+        print(format_governance_report(report))
+        return 0 if report["passed"] else 1
 
     policy = None
     policy_hash = ""
