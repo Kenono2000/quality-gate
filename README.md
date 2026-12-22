@@ -71,3 +71,12 @@ quality-gate --maturity .                                        # score repo ac
 
 ## Key numbers
 Exit codes `0/1/2` · SARIF 2.1.0 output · **105 tests pass** · policy pinned by SHA-256 `policy_hash`.
+## Guardrail improvement backlog (Dec 2026 research)
+Additive proposals mapped to current modules (source untouched; not yet implemented):
+| Area | Current State | Proposed Improvement | Reference |
+|---|---|---|---|
+| Supply-chain CVE ranges | `DependencySupplyChainScanner` (`quality_gate/guardrails.py`) flags `orjson`, `zotero-mcp-server`, `genai-toolbox`, `langgraph-api`, `langgraph` | Add `fastmcp<=4.2.7` (`CVE-2026-156830`), `mcp-python-interpreter` `1.2.4–1.2.5` (`CVE-2026-155815`), `cli-mcp-server<=0.2.5` (`CVE-2026-155816`/`25871`), `langgraph-checkpoint-postgres<3.1.3` (`CVE-2026-115883`), `mcp-atlassian<0.24.9` (`CVE-2026-152979`/`152952`/`145476`) | NVD/CVE Dec 2026 advisories |
+| Skill manifest scanning | `PolicyBundle` pins `blocked_packages` and `high_risk_prefixes`; no `SKILL.md` scanner | Add static `SKILL.md` / agent-skill check blocking auto-exec setup scripts, unknown registries, and EtherHiding smart-contract C2 patterns | JFrog `skills.sh` campaign (Dec 2026) |
+| Formal action contracts | `RuntimeToolPEP.pre_tool_call()` runs deterministic regex/path/URL/CBAC checks | Explore declarative precondition/invariant hooks (neural-symbolic `ePCA`-style gates) for high-impact tool calls before execution | alphaXiv `ePCA` (Dec 2026) |
+| Distributed HITL nonces and agent expiry | `ApprovalToken` uses HMAC-SHA256 + in-process `consumed_nonces` set; `AgentIdentity` has no `expires_at` (`quality_gate/access_control.py`) | Add pluggable shared nonce-store protocol (Redis/DB-backed) for multi-worker replay protection and optional `AgentIdentity.expires_at` / delegation chain | OWASP ASI03/ASI09 |
+| Audit anchoring and CLI secret scrubbing | `AuditLogger` uses unkeyed SHA-256 JSONL hash chain (`quality_gate/audit.py`); `QualityProofAttestation` is unkeyed SHA-256 (`quality_gate/pipeline.py`) | Add optional HMAC/signing-key support for `AuditLogger` and `--prove` attestations, external SIEM/WORM anchor hook, and verbose-log stdin-token redaction (`CVE-2026-115885` class) | NIST SI RMF 2.0 / EN 18286:2026 |
