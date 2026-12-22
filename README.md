@@ -35,6 +35,12 @@ quality-gate --maturity .                                        # score repo ac
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
+| Model Selection Guard | `validate_model_selection()` enforces PolicyBundle model allowlist/blocklist, fallback visibility (`user_visible`, `opt_in_approved`), and release-age cooling-off (`min_model_release_age_days`). |
+| HITL Approval Audit | `ApprovalToken` + `RolePolicy.verify_approval()` — HMAC-signed, single-use nonce, TTL-bound, `args_sha256`-pinned, no self-approval, multi-approver enforcement. |
+| Human Override Telemetry | `AuditLogger.record_human_override()` — NIST SI RMF 2.0 (`SP 2400-101.ipd`) human-override events with decision, reason, policy hash, principal, and trace context. |
+| Model Fallback Audit | `AuditLogger.record_model_fallback()` — blocks silent model downgrades, requires opt-in for downgrades, records original/effective model + reason code. |
+| Approval Fatigue Metrics | `AuditLogger.approval_fatigue_metrics()` — detects HITL rubber-stamping via override rate thresholding. |
+| Compliance Evidence Export | `AuditLogger.export_compliance_evidence()` — tamper-evident hash-chain summary for EN 18286 / ISO/IEC 42001 / NIST SP 2400 / EU CRA. |
 
 ## AI governance package (`quality_gate.ai_governance`)
 Importable layer mapping controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**:
