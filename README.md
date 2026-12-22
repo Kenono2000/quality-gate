@@ -21,7 +21,7 @@ quality-gate --maturity .                                        # score repo ac
 - **SQL / Compose safety** — `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords.
 - **Supply chain** — flags compromised/vulnerable packages (e.g. `orjson<=3.13.0`, `langgraph` CVEs) across `uv.lock` / `requirements*.txt` / `pyproject.toml`.
 - **Scope guard** — blocks edits outside an allowed path prefix.
-- **Linters** — Ruff (`E,W,F,I,B,S`), with Dart hook.
+- **Multi-language static analysis** — Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` checks (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety checks on matching files.
 
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
 ## AI agent runtime guardrails
@@ -30,20 +30,14 @@ quality-gate --maturity .                                        # score repo ac
 | `RuntimeToolPEP` | Pre-tool-call enforcement: SSRF/egress allowlist, workspace path jail, shell/MCP/OAuth/CSRF checks, output sanitization. |
 | `PolicyBundle` | Fail-closed JSON policy pinned by SHA-256 `policy_hash` (`blocked_packages`, `allowed_models`, `deny_by_default`, …). |
 | `RolePolicy` | Fail-closed RBAC (`deny_by_default=True`), strict `UserClaims`, `AgentIdentity` authority checks. |
-| `ApprovalToken` | HMAC-signed, single-use nonce, TTL-bound, `args_sha256`-pinned HITL approvals (no self-approval). |
-| `AuditLogger` | SHA-256 hash-chained audit events + compliance evidence export. |
+| `ApprovalToken` | HMAC-SHA256-signed, single-use nonce, TTL-bound, `args_sha256`-pinned HITL approvals (no self-approval). |
+| `AuditLogger` | SHA-256 hash-chained audit events + compliance evidence export (`NIST-SI-RMF-2.0`, `NIST-SP-2400-101.ipd`, `EN-18286:2026`, `ISO/IEC-42001`, `EU-CRA-2026`). |
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
-| Model Selection Guard | `validate_model_selection()` enforces PolicyBundle model allowlist/blocklist, fallback visibility (`user_visible`, `opt_in_approved`), and release-age cooling-off (`min_model_release_age_days`). |
-| HITL Approval Audit | `ApprovalToken` + `RolePolicy.verify_approval()` — HMAC-signed, single-use nonce, TTL-bound, `args_sha256`-pinned, no self-approval, multi-approver enforcement. |
-| Human Override Telemetry | `AuditLogger.record_human_override()` — NIST SI RMF 2.0 (`SP 2400-101.ipd`) human-override events with decision, reason, policy hash, principal, and trace context. |
-| Model Fallback Audit | `AuditLogger.record_model_fallback()` — blocks silent model downgrades, requires opt-in for downgrades, records original/effective model + reason code. |
-| Approval Fatigue Metrics | `AuditLogger.approval_fatigue_metrics()` — detects HITL rubber-stamping via override rate thresholding. |
-| Compliance Evidence Export | `AuditLogger.export_compliance_evidence()` — tamper-evident hash-chain summary for EN 18286 / ISO/IEC 42001 / NIST SP 2400 / EU CRA. |
 
-## AI governance package (`quality_gate.ai_governance`)
-Importable layer mapping controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**:
+## AI governance & guardrails modules
+`quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
 - `contracts.py` — `VectorSearchProvider` protocol
 - `schemas.py` — strict `extra="forbid"` models
 - `rbac.py` — `sanitize_roles_for_query()` + parameterized RBAC SQL builder
@@ -51,12 +45,16 @@ Importable layer mapping controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**:
 - `ast_policy.py` — zero dynamic execution scanner
 - `human_in_the_loop.py` — step/time/token budgets + approval gates
 - `pipeline.py` — `run_governance_gate()` for CLI/CI
+- `rules.py` / `validators.py` — invariant rules + source-tree scanners
+- `quality_gate.governance` — top-level: `ResponsePolicyGuard`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, and `GovernancePipeline` for inbound/outbound screening
+- `quality_gate.rag_guardrails` — top-level: `GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate()`, and `reorder_chunks_extremities()`
+- `policies/*.json` — context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) + `medical_legal_rules.json`
 ## Maturity scoring
 `AutonomyMaturityEvaluator` scores any repo Level 1–5 across 8 pillars (lint/type config, tests, docs, sandbox, observability, security automation, …).
 ## Reusable agent plugin
 `.agents/plugins/python-standards/` bundles rules, skills/templates, and a `PostToolUse` Ruff hook. Consumers register it via `.agents/plugins.json`.
 ## Testing
-- `python -m pytest tests/ -q` → **75/75 passed**.
+- `python -m pytest tests/ -q` → **105 passed**.
 - `ruff check --select E,W,F,I,B,S quality_gate/ tests/` → exit 0.
 - CLI `--prove` writes a passing `QualityProofAttestation`.
 ## Status: implemented vs planned
@@ -72,4 +70,4 @@ Importable layer mapping controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**:
 | What's the split with the RAG repo? | `quality-gate` is the shared policy/contract layer; the RAG repo imports and enforces it. |
 
 ## Key numbers
-Exit codes `0/1/2` · SARIF 2.1.0 output · **75/75 tests pass** · policy pinned by SHA-256 `policy_hash`.
+Exit codes `0/1/2` · SARIF 2.1.0 output · **105 tests pass** · policy pinned by SHA-256 `policy_hash`.
