@@ -71,7 +71,7 @@ actual_patch_sha256: "..."
 - `ast_policy.py` — zero dynamic execution scanner
 - `human_in_the_loop.py` — step/time/token budgets + approval gates
 - `pipeline.py` — `run_governance_gate()` for CLI/CI
-- `rules.py` / `validators.py` — invariant rules + source-tree scanners
+- `rules.py` / `validators.py` — invariant rules + source-tree scanners (`os.walk` pruning of `SKIP_DIRS`)
 - `quality_gate.governance` — top-level: `ResponsePolicyGuard`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, and `GovernancePipeline` for inbound/outbound screening
 - `quality_gate.rag_guardrails` — top-level: `GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate()`, and `reorder_chunks_extremities()`
 - `policies/*.json` — context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) + `medical_legal_rules.json`
