@@ -24,6 +24,32 @@ quality-gate --maturity .                                        # score repo ac
 - **Multi-language static analysis** — Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` checks (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety checks on matching files.
 
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
+
+## How standards are now validated from changed code
+
+The validation flow is:
+
+```
+git changes (.staged / --commit / paths)
+    → collect changed file contents
+    → QualityControlPipeline (secrets, AST, language checks)
+    → RuffStandardsGate
+    → run_governance_gate (NIST/ISO/EU-CRA + SOC-2/HIPAA rules)
+    → QualityProofAttestation (exit 0/1)
+```
+
+Policy-driven configuration via `.quality-gate.yaml`:
+
+```yaml
+session_idle_seconds: 900
+caller_id: ci-runner
+user_roles: [engineer]
+endpoint_urls: [https://api.example.com]
+webhook_urls: [https://hooks.example.com]
+expected_patch_sha256: "..."
+actual_patch_sha256: "..."
+```
+
 ## AI agent runtime guardrails
 | Control | What it does |
 |---|---|
