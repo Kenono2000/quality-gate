@@ -537,7 +537,7 @@ class QualityControlPipeline:
             elif not dart_paths:
                 print("[quality-gate] tool=dart event=skipped -> no Dart files.", file=sys.stderr)
 
-            max_workers = min(8, (os_cpu_count() or 4) * 2)
+            max_workers = max(1, min(len(file_meta), 8, (os_cpu_count() or 4) * 2))
             if use_processes:
                 executor_cls = ProcessPoolExecutor
                 executor_kwargs = {"max_workers": max_workers}

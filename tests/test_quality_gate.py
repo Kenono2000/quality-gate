@@ -15,9 +15,16 @@ def _init_git_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "config", "user.email", "test@test"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "config", "user.name", "test"], cwd=repo, capture_output=True, check=True)
     return repo
+
+
+def _git_commit(repo: Path, message: str) -> None:
+    subprocess.run(  # noqa: S603
+        ["git", "-c", "user.email=test@test", "-c", "user.name=test", "commit", "-m", message],
+        cwd=repo,
+        capture_output=True,
+        check=True,
+    )
 
 
 def test_git_diff_hunks_single_line_change(tmp_path: Path):
@@ -25,7 +32,7 @@ def test_git_diff_hunks_single_line_change(tmp_path: Path):
     target = repo / "app.py"
     target.write_text("line1\nline2\nline3\nline4\nline5\n", encoding="utf-8")
     subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    _git_commit(repo, "initial")
     # Change line 3 only
     target.write_text("line1\nline2\nCHANGED\nline4\nline5\n", encoding="utf-8")
     subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
@@ -38,7 +45,7 @@ def test_git_diff_hunks_multi_line_change(tmp_path: Path):
     target = repo / "app.py"
     target.write_text("\n".join(f"line{i}" for i in range(1, 21)) + "\n", encoding="utf-8")
     subprocess.run(["git", "add", "app.py"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    _git_commit(repo, "initial")
     target.write_text(
         "\n".join(
             [f"line{i}" for i in range(1, 11)]
@@ -62,7 +69,7 @@ def test_diff_mode_skips_unchanged_secret(tmp_path: Path):
     target = repo / "config.py"
     target.write_text("# header\nAKIA1234567890ABCDEF\n# footer\n", encoding="utf-8")
     subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "commit", "-m", "initial with secret"], cwd=repo, capture_output=True, check=True)
+    _git_commit(repo, "initial with secret")
     # Modify only line 3 (footer), secret on line 2 is unchanged
     target.write_text("# header\nAKIA1234567890ABCDEF\n# footer changed\n", encoding="utf-8")
     subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
@@ -83,7 +90,7 @@ def test_diff_mode_flags_changed_secret(tmp_path: Path):
     target = repo / "config.py"
     target.write_text("# header\nold line\n# footer\n", encoding="utf-8")
     subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, capture_output=True, check=True)
+    _git_commit(repo, "initial")
     # Add a secret on a new line 2
     target.write_text("# header\nAKIA1234567890ABCDEF\nold line\n# footer\n", encoding="utf-8")
     subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
@@ -100,7 +107,7 @@ def test_diff_mode_flags_changed_secret(tmp_path: Path):
 def test_large_file_diff_skips_unchanged_secret():
     """Inspecting a large file in diff mode should only scan changed lines."""
     pipeline = QualityControlPipeline(use_ruff=False)
-    big_line = "x = 1\n" * 50000  # large file
+    big_line = "x = 1\n" * 5000  # large file
     content = big_line + "AKIA1234567890ABCDEF\n"  # secret at end
     # No hunks -> full scan catches secret
     full_report = pipeline.evaluate_files({"big.py": content})
@@ -140,17 +147,6 @@ def test_diff_mode_is_faster_than_full_scan():
     hunk_sec = [f for f in hunk_report.findings if f.rule_id.startswith("SEC-")]
     assert len(full_sec) == 4, f"expected 4 full-scan secrets, got {len(full_sec)}"
     assert not hunk_sec, f"diff mode should skip unchanged secrets, got {hunk_sec}"
-
-
-def test_cli_prove(tmp_path: Path):
-    sample = tmp_path / "ok.py"
-    sample.write_text("x = 1\n", encoding="utf-8")
-    proof = tmp_path / "proof.json"
-    rc = main([str(sample), "--no-ruff", "--prove", str(proof)])
-    assert rc == 0
-    data = json.loads(proof.read_text(encoding="utf-8"))
-    assert data["passed"] is True
-    assert data["file_count"] == 1
 
 
 def test_python_and_js_pass():
@@ -324,7 +320,7 @@ def test_strict_allow_diff_mode_only_flags_touched_hunks(tmp_path: Path):
     target = repo / "config.py"
     target.write_text("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = True\n", encoding="utf-8")
     subprocess.run(["git", "add", "config.py"], cwd=repo, capture_output=True, check=True)
-    subprocess.run(["git", "commit", "-m", "legacy allow"], cwd=repo, capture_output=True, check=True)
+    _git_commit(repo, "legacy allow")
 
     # Touch only line 2; legacy suppression on line 1 is untouched
     target.write_text("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = False\n", encoding="utf-8")

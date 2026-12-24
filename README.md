@@ -1,12 +1,26 @@
 # 🛡️ quality-gate
 **One-liner:** A policy-as-code toolkit that enforces security and quality guardrails at **pre-commit, in CI, and inside the AI-agent runtime**.
 > Companion app: [`enterprise-rag-pgvector-rbac`](../enterprise-rag-pgvector-rbac/README.md) consumes these contracts, AST policy, and governance pipeline.
-## Why it exists
+## Table of Contents
+- [1. Why it exists](#1-why-it-exists)
+- [2. Quick start](#2-quick-start)
+- [3. What it checks](#3-what-it-checks)
+- [4. How standards are validated from changed code](#4-how-standards-are-validated-from-changed-code)
+- [5. AI agent runtime guardrails](#5-ai-agent-runtime-guardrails)
+- [6. AI governance and guardrails modules](#6-ai-governance-and-guardrails-modules)
+- [7. Maturity scoring](#7-maturity-scoring)
+- [8. Reusable agent plugin](#8-reusable-agent-plugin)
+- [9. Testing](#9-testing)
+- [10. Status implemented vs planned](#10-status-implemented-vs-planned)
+- [11. Interview Q and A](#11-interview-q-and-a)
+- [12. Key numbers](#12-key-numbers)
+- [13. Guardrail improvement backlog](#13-guardrail-improvement-backlog)
+## 1. Why it exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
 1. **Commit time** (pre-commit hook) — fast, diff-only checks.
 2. **CI** (GitHub Actions + SARIF) — blocks PRs with findings.
 3. **Agent runtime** — validates an AI agent's actions/tools before they run.
-## Quick start
+## 2. Quick start
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git"
 quality-gate --staged --prove .pytest_cache/quality_proof.json   # pre-commit + proof
@@ -15,7 +29,7 @@ quality-gate --stdin --stdin-path app/auth.py                    # validate an a
 quality-gate --maturity .                                        # score repo across 8 AMM pillars
 ```
 **Exit codes:** `0` pass · `1` blocking findings · `2` config/policy error.
-## What it checks
+## 3. What it checks
 - **AST static analysis** — blocks `eval`, `exec`, `pickle`, unsafe `yaml.load`, and alias-import bypasses.
 - **Secrets & hygiene** — hardcoded credentials, merge-conflict markers, secret suppression (`SUPPRESS-001`).
 - **SQL / Compose safety** — `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords.
@@ -25,11 +39,9 @@ quality-gate --maturity .                                        # score repo ac
 
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
 
-## How standards are now validated from changed code
-
+## 4. How standards are validated from changed code
 The validation flow is:
-
-```
+```text
 git changes (.staged / --commit / paths)
     → collect changed file contents
     → QualityControlPipeline (secrets, AST, language checks)
@@ -37,9 +49,7 @@ git changes (.staged / --commit / paths)
     → run_governance_gate (NIST/ISO/EU-CRA + SOC-2/HIPAA rules)
     → QualityProofAttestation (exit 0/1)
 ```
-
 Policy-driven configuration via `.quality-gate.yaml`:
-
 ```yaml
 session_idle_seconds: 900
 caller_id: ci-runner
@@ -49,8 +59,7 @@ webhook_urls: [https://hooks.example.com]
 expected_patch_sha256: "..."
 actual_patch_sha256: "..."
 ```
-
-## AI agent runtime guardrails
+## 5. AI agent runtime guardrails
 | Control | What it does |
 |---|---|
 | `RuntimeToolPEP` | Pre-tool-call enforcement: SSRF/egress allowlist, workspace path jail, shell/MCP/OAuth/CSRF checks, output sanitization. |
@@ -62,7 +71,7 @@ actual_patch_sha256: "..."
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
 
-## AI governance & guardrails modules
+## 6. AI governance and guardrails modules
 `quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
 - `contracts.py` — `VectorSearchProvider` protocol
 - `schemas.py` — strict `extra="forbid"` models
@@ -75,18 +84,18 @@ actual_patch_sha256: "..."
 - `quality_gate.governance` — top-level: `ResponsePolicyGuard`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, and `GovernancePipeline` for inbound/outbound screening
 - `quality_gate.rag_guardrails` — top-level: `GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate()`, and `reorder_chunks_extremities()`
 - `policies/*.json` — context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) + `medical_legal_rules.json`
-## Maturity scoring
+## 7. Maturity scoring
 `AutonomyMaturityEvaluator` scores any repo Level 1–5 across 8 pillars (lint/type config, tests, docs, sandbox, observability, security automation, …).
-## Reusable agent plugin
+## 8. Reusable agent plugin
 `.agents/plugins/python-standards/` bundles rules, skills/templates, and a `PostToolUse` Ruff hook. Consumers register it via `.agents/plugins.json`.
-## Testing
-- `python -m pytest tests/ -q` → **105 passed**.
+## 9. Testing
+- `python -m pytest tests/ -q` → **105 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines).
 - `ruff check --select E,W,F,I,B,S quality_gate/ tests/` → exit 0.
 - CLI `--prove` writes a passing `QualityProofAttestation`.
-## Status: implemented vs planned
-- **Live today:** pipeline, guardrails, access_control, audit, governance, rag_guardrails, maturity, standards_validator, cli.
+## 10. Status implemented vs planned
+- **Live today:** `pipeline`, `guardrails`, `access_control`, `audit`, `governance`, `rag_guardrails`, `maturity`, `standards_validator`, `cli`.
 - **Planned (not yet built):** Docker sandbox worker (`agent_worker.py`), OS/tool broker (`broker.py`), egress proxy (`proxy.py`), `guardrail_addon.py`, MCP Broker Mode.
-## Interview Q&A
+## 11. Interview Q and A
 | Question | Answer |
 |---|---|
 | How is pre-commit fast enough? | Diff-hunk scoping + skip big/vendored files + parallel execution. |
@@ -94,10 +103,9 @@ actual_patch_sha256: "..."
 | What's CBAC? | Capability-Based Access Control — read-only tools during tainted/untrusted phases. |
 | How is a human approval protected? | HMAC signature + single-use nonce + TTL + args-hash pinning + no self-approval. |
 | What's the split with the RAG repo? | `quality-gate` is the shared policy/contract layer; the RAG repo imports and enforces it. |
-
-## Key numbers
+## 12. Key numbers
 Exit codes `0/1/2` · SARIF 2.1.0 output · **105 tests pass** · policy pinned by SHA-256 `policy_hash`.
-## Guardrail improvement backlog (Dec 2026 research)
+## 13. Guardrail improvement backlog
 Additive proposals mapped to current modules (source untouched; not yet implemented):
 | Area | Current State | Proposed Improvement | Reference |
 |---|---|---|---|
