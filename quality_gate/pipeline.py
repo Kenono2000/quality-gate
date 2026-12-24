@@ -520,8 +520,8 @@ class QualityControlPipeline:
         # bypasses the GIL) or threads (lower overhead for small/ few files).
         total_bytes = sum(len(c.encode("utf-8", errors="replace")) for c in files.values())
         use_processes = (
-            len(file_meta) >= 4 or total_bytes >= 1_000_000
-        )  # 4+ files or 1MB+ justifies process-pool startup overhead
+            len(file_meta) >= 2 and total_bytes >= 200_000
+        )  # 2+ files totaling 200KB+ justifies process-pool startup overhead
 
         # Phase 2: launch the independent Ruff/Dart subprocesses concurrently in
         # threads while per-file checks run in parallel (processes or threads).

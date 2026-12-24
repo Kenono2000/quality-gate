@@ -533,7 +533,8 @@ def test_dec_19_2026_policy_enforcement_attestation_hitl_audit_rag_and_standards
     assert dep_res.passed is False
     assert len(dep_res.violations) == 2
 
-    large_file = ("x = 1\n" * 100_000) + "# quality-gate:allow\n"
+    # Stay > LARGE_FILE_BYTES (512KB) using comments so AST parsing remains fast.
+    large_file = ("# " + ("x" * 78) + "\n") * 6_600 + "# quality-gate:allow\n"
     strict_res = QualityControlPipeline(use_ruff=False, strict_allow=True).evaluate_files({"big.py": large_file})
     assert strict_res.passed is False
     assert any(f.rule_id == "SUPPRESS-001" for f in strict_res.findings)
