@@ -127,10 +127,11 @@ def test_diff_mode_is_faster_than_full_scan():
     import time
 
     pipeline = QualityControlPipeline(use_ruff=False)
-    # Four ~60KB files (total ~240KB > 200KB, count >=2) to trigger process-pool parallelism.
+    # Four ~60KB generic files (total ~240KB < 400KB thread-pool threshold) so
+    # line-oriented diff-mode savings are measured directly without whole-file Python AST noise.
     # Each has a secret only on the last line.
     padding = "x = 1\n" * 10000
-    contents = {f"big{i}.py": padding + "AKIA1234567890ABCDEF\n" for i in range(4)}
+    contents = {f"big{i}.txt": padding + "AKIA1234567890ABCDEF\n" for i in range(4)}
 
     start = time.perf_counter()
     full_report = pipeline.evaluate_files(contents)

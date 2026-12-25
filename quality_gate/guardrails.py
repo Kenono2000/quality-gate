@@ -137,6 +137,7 @@ class StaticPolicyScanner:
     """AST-based Python security scanner and secret pattern detector."""
 
     DANGEROUS_CALLS = frozenset({"eval", "exec", "compile", "__import__"})
+    BUILTIN_DANGEROUS_CALLS = frozenset(f"builtins.{name}" for name in DANGEROUS_CALLS)
     DANGEROUS_ATTRS = frozenset({"system", "popen"})
     YAML_UNSAFE = frozenset({"yaml.load", "yaml.unsafe_load"})
     PICKLE_LOADS = frozenset({"pickle.load", "pickle.loads", "dill.load", "dill.loads"})
@@ -182,7 +183,9 @@ class StaticPolicyScanner:
             for kw in call.keywords
         )
 
-    def scan_python(self, source: str, filename: str = "<string>") -> GuardrailResult:
+    def scan_python(
+        self, source: str, filename: str = "<string>", *, check_secrets: bool = True
+    ) -> GuardrailResult:
         """Scan Python source for dangerous AST constructs and hardcoded secrets.
 
         Imports are tracked so aliased calls (``from os import system``,
@@ -191,9 +194,10 @@ class StaticPolicyScanner:
         """
         violations: List[str] = []
 
-        for pattern in self.SECRET_PATTERNS:
-            if pattern.search(source):
-                violations.append(f"{filename}: Potential hardcoded secret detected.")
+        if check_secrets:
+            for pattern in self.SECRET_PATTERNS:
+                if pattern.search(source):
+                    violations.append(f"{filename}: Potential hardcoded secret detected.")
 
         try:
             tree = ast.parse(source, filename=filename)
@@ -204,7 +208,45 @@ class StaticPolicyScanner:
                 audit_summary="AST parse failed.",
             )
 
-        aliases = self._collect_aliases(tree)
+        # Single AST traversal: collect import aliases/violations and buffer Call nodes.
+        aliases: Dict[str, str] = {}
+        calls: List[ast.Call] = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.asname:
+                        aliases[alias.asname] = alias.name
+                    else:
+                        root = alias.name.split(".")[0]
+                        aliases[root] = root
+                    if alias.name == "orjson" or alias.name.startswith("orjson."):
+                        violations.append(
+                            f"{filename}:{node.lineno}: "
+                            "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
+                            "use stdlib json, pydantic_core, or meteorjson."
+                        )
+            elif isinstance(node, ast.ImportFrom):
+                module = node.module or ""
+                for alias in node.names:
+                    if alias.name == "*":
+                        continue
+                    local = alias.asname or alias.name
+                    aliases[local] = f"{module}.{alias.name}" if module else alias.name
+                if module == "orjson" or module.startswith("orjson."):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
+                        "use stdlib json, pydantic_core, or meteorjson."
+                    )
+                elif module == "langchain_core.prompts.loading" or module.startswith(
+                    "langchain_core.prompts.loading."
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Blocked legacy 'langchain_core.prompts.loading' import (CVE-2026-34070)."
+                    )
+            elif isinstance(node, ast.Call):
+                calls.append(node)
 
         def resolve(node: ast.AST | None) -> str:
             if isinstance(node, ast.Name):
@@ -214,96 +256,74 @@ class StaticPolicyScanner:
                 return f"{base}.{node.attr}" if base else node.attr
             return ""
 
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    if alias.name == "orjson" or alias.name.startswith("orjson."):
-                        violations.append(
-                            f"{filename}:{node.lineno}: "
-                            "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
-                            "use stdlib json, pydantic_core, or meteorjson."
-                        )
-            elif isinstance(node, ast.ImportFrom) and (
-                node.module == "orjson" or (node.module or "").startswith("orjson.")
-            ):
+        dangerous = self.DANGEROUS_CALLS
+        builtin_dangerous = self.BUILTIN_DANGEROUS_CALLS
+        dangerous_attrs = self.DANGEROUS_ATTRS
+        yaml_unsafe = self.YAML_UNSAFE
+        pickle_loads = self.PICKLE_LOADS
+        prompt_loaders = self.PROMPT_LOADER_NAMES
+
+        for node in calls:
+            full = resolve(node.func)
+            last = full.rsplit(".", 1)[-1] if full else ""
+            if isinstance(node.func, ast.Name) and (full in dangerous or full in builtin_dangerous):
                 violations.append(
                     f"{filename}:{node.lineno}: "
-                    "Blocked unpatched 'orjson' import (CVE-2026-120505/CVE-2026-120506); "
-                    "use stdlib json, pydantic_core, or meteorjson."
+                    f"Forbidden call '{last}()'."
                 )
-            elif isinstance(node, ast.ImportFrom) and (
-                node.module == "langchain_core.prompts.loading"
-                or (node.module or "").startswith("langchain_core.prompts.loading.")
-            ):
+            elif last in dangerous_attrs and "." in full:
                 violations.append(
                     f"{filename}:{node.lineno}: "
-                    "Blocked legacy 'langchain_core.prompts.loading' import (CVE-2026-34070)."
+                    f"Forbidden attribute call '.{last}()'."
                 )
-            elif isinstance(node, ast.Call):
-                full = resolve(node.func)
-                last = full.rsplit(".", 1)[-1] if full else ""
-                if isinstance(node.func, ast.Name) and (
-                    full in self.DANGEROUS_CALLS
-                    or full in {f"builtins.{name}" for name in self.DANGEROUS_CALLS}
+            elif full in yaml_unsafe:
+                if not (full == "yaml.load" and self._has_safe_loader(node)):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        f"Unsafe YAML deserialization '{full}()' without SafeLoader."
+                    )
+            elif full in pickle_loads:
+                violations.append(
+                    f"{filename}:{node.lineno}: "
+                    f"Unsafe deserialization '{full}()'."
+                )
+            elif full == "torch.load":
+                if not any(
+                    kw.arg == "weights_only"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value is True
+                    for kw in node.keywords
                 ):
                     violations.append(
                         f"{filename}:{node.lineno}: "
-                        f"Forbidden call '{last}()'."
+                        "Unsafe 'torch.load()' without weights_only=True."
                     )
-                elif last in self.DANGEROUS_ATTRS and "." in full:
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Forbidden attribute call '.{last}()'."
-                    )
-                elif full in self.YAML_UNSAFE:
-                    if not (full == "yaml.load" and self._has_safe_loader(node)):
-                        violations.append(
-                            f"{filename}:{node.lineno}: "
-                            f"Unsafe YAML deserialization '{full}()' without SafeLoader."
-                        )
-                elif full in self.PICKLE_LOADS:
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Unsafe deserialization '{full}()'."
-                    )
-                elif full == "torch.load":
-                    if not any(
-                        kw.arg == "weights_only"
-                        and isinstance(kw.value, ast.Constant)
-                        and kw.value.value is True
-                        for kw in node.keywords
-                    ):
-                        violations.append(
-                            f"{filename}:{node.lineno}: "
-                            "Unsafe 'torch.load()' without weights_only=True."
-                        )
-                elif last in self.PROMPT_LOADER_NAMES and (
-                    full == last or full.startswith("langchain_core.prompts.loading")
-                ):
-                    violations.append(
-                        f"{filename}:{node.lineno}: "
-                        f"Blocked legacy LangChain prompt loader '{last}()' (CVE-2026-34070)."
-                    )
-                if any(
+            elif last in prompt_loaders and (
+                full == last or full.startswith("langchain_core.prompts.loading")
+            ):
+                violations.append(
+                    f"{filename}:{node.lineno}: "
+                    f"Blocked legacy LangChain prompt loader '{last}()' (CVE-2026-34070)."
+                )
+            for kw in node.keywords:
+                if (
                     kw.arg == "allowed_objects"
                     and isinstance(kw.value, ast.Constant)
                     and kw.value.value == "all"
-                    for kw in node.keywords
                 ):
                     violations.append(
                         f"{filename}:{node.lineno}: "
                         "Blocked unsafe LangChain deserialization 'allowed_objects=\"all\"' (CVE-2026-44843)."
                     )
-                for kw in node.keywords:
-                    if (
-                        kw.arg == "shell"
-                        and isinstance(kw.value, ast.Constant)
-                        and kw.value.value is True
-                    ):
-                        violations.append(
-                            f"{filename}:{node.lineno}: "
-                            "Forbidden 'shell=True' execution."
-                        )
+                elif (
+                    kw.arg == "shell"
+                    and isinstance(kw.value, ast.Constant)
+                    and kw.value.value is True
+                ):
+                    violations.append(
+                        f"{filename}:{node.lineno}: "
+                        "Forbidden 'shell=True' execution."
+                    )
 
         return GuardrailResult(
             passed=len(violations) == 0,

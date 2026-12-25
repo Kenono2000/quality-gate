@@ -282,9 +282,12 @@ def _check_universal(
     return findings, suppressions
 
 
+_STATIC_SCANNER = StaticPolicyScanner()
+
+
 def _check_python_ast(path: str, content: str) -> List[Finding]:
     """Run Python syntax and StaticPolicyScanner AST sink/alias checks."""
-    res = StaticPolicyScanner().scan_python(content, path)
+    res = _STATIC_SCANNER.scan_python(content, path, check_secrets=False)
     findings: List[Finding] = []
     for violation in res.violations:
         if "Potential hardcoded secret detected." in violation:
@@ -520,8 +523,8 @@ class QualityControlPipeline:
         # bypasses the GIL) or threads (lower overhead for small/ few files).
         total_bytes = sum(len(c.encode("utf-8", errors="replace")) for c in files.values())
         use_processes = (
-            len(file_meta) >= 2 and total_bytes >= 200_000
-        )  # 2+ files totaling 200KB+ justifies process-pool startup overhead
+            len(file_meta) >= 2 and total_bytes >= 400_000
+        )  # 2+ files totaling 400KB+ justifies process-pool startup overhead
 
         # Phase 2: launch the independent Ruff/Dart subprocesses concurrently in
         # threads while per-file checks run in parallel (processes or threads).
