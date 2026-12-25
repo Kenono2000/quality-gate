@@ -15,6 +15,7 @@
 - [11. Interview Q and A](#11-interview-q-and-a)
 - [12. Key numbers](#12-key-numbers)
 - [13. Guardrail improvement backlog](#13-guardrail-improvement-backlog)
+- [14. Downstream consumption doctrine](#14-downstream-consumption-doctrine)
 ## 1. Why it exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
 1. **Commit time** (pre-commit hook) — fast, diff-only checks.
@@ -126,3 +127,19 @@ Additive proposals mapped to current modules (source untouched; not yet implemen
 | HTTP redirect-hop literal-IP SSRF and `follow_redirects` audit | `RuntimeToolPEP.validate_url()` (`quality_gate/guardrails.py:769`) checks caller-supplied `redirect_chain` and obfuscated IP literals; no AST/static rule flags `follow_redirects=True` | Add a per-hop redirect validator helper rejecting loopback/RFC 1918/link-local literal IPs and a static check flagging unguarded `httpx`/`requests` `follow_redirects=True` (`CVE-2026-159632`) | [CVE-2026-159632](https://www.cve.org/CVERecord?id=CVE-2026-159632) |
 | Fail-closed HTTP `Host`/`Origin` defaults and CSPRNG notification IDs | `RuntimeToolPEP.validate_http_transport_headers()` (`quality_gate/guardrails.py:986`) passes when `Origin` and `allowed_hosts` are omitted; no notification/session ID entropy checker | Add strict `require_origin_and_host=True` mode for HTTP `/mcp` transports (`CVE-2026-159434`) and a CSPRNG/non-sequential + principal-bound validator for transient notification IDs (`CVE-2026-157950`) | [NVD CVE-2026-159434](https://nvd.nist.gov/vuln/detail/CVE-2026-159434), [NVD CVE-2026-157950](https://nvd.nist.gov/vuln/detail/CVE-2026-157950) |
 | Windows subprocess arg hardening and ontology PDP evaluation | `validate_mcp_stdio_command()` (`quality_gate/guardrails.py:890`) lacks Windows `cmd.exe` metacharacter checks (`%VAR%`, `^`); `_VULNERABLE_RANGES` omits `mcp-for-stata`; policy logic is procedural Python | Extend stdio/path validation with Windows `cmd.exe` metacharacter checks, add `mcp-for-stata<=1.22.0` (`CVE-2026-159269`), and evaluate decoupled ontology/declarative policy authorization (`AgenticRei`) | [CVE-2026-159269](https://www.cve.org/CVERecord?id=CVE-2026-159269), [arXiv:2612.04095](https://arxiv.org/abs/2612.04095) |
+
+## 14. Downstream consumption doctrine
+
+Codified Dec 2026 after the companion app (`enterprise-rag-pgvector-rbac`) shipped a **vendored copy** of this package that had silently drifted: 15 divergent files, fork-only features, upstream modules missing locally (fail-open behavior in the consuming UI), floating `@main` pins, and hook revs lagging runtime. Remediation ran in three phases — *measure drift → absorb the forks back here (v0.2.0 / v0.2.1) → delete the vendored tree* — producing rules every consumer (and our own release process) must follow:
+
+1. **Immutable refs only.** Install from full 40-hex commit SHAs:
+   ```bash
+   pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@<40-hex-sha>"
+   ```
+   Never from moving branch names. Since v0.2.1 the supply-chain scanner blocks them as blocking `DEP-SEC-001` findings across `requirements*.txt`, `pyproject.toml`, and `uv.lock`.
+2. **Atomic multi-surface bumps.** One version move touches every ref surface in a single commit — on the consumer side: both requirements files, the `.pre-commit-config.yaml` rev, and CI reusable-workflow `uses:` refs. Split-brain enforcement (hooks running older policy than runtime) was the original incident.
+3. **Machine-checked consistency.** Consumers pair the pins with hygiene tests asserting four-surface equality, no floating refs, and shadow-free imports; partial bumps fail in seconds, not weeks.
+4. **Detection loop, human application.** A scheduled job compares the pin against `main` and files a tracking issue; a human reviews the delta verdict (guardrail-scope changes deserve scrutiny), applies the atomic bump, and gates on a green suite. Encoded gotcha: for `compare/<pin>...HEAD`, staleness is `ahead_by` — reading `behind_by` makes the loop a silent no-op (it happened once, caught by live-fire logs).
+5. **Release hygiene (this repo).** Tag functional releases (`git tag -a vX.Y.Z`); push with `--follow-tags` so annotated tags are never orphaned (v0.2.0 existed locally-only while docs advertised it); bump the `pyproject.toml` version in the release commit so consumers can distinguish installs by version string (chore-sync bumps within a release are indistinguishable by version — only the resolved SHA proves identity); keep `CHANGELOG.md` current.
+6. **Absorb, don't fork.** Features born downstream get ported back with tests (v0.2.0 absorbed the SOC-2/HIPAA control validators, the HITL token-budget fail-open fix, and the signature-aware rule dispatch). This package must remain a strict superset so consumers can safely delete local copies.
+7. **Reference implementation.** The companion repo carries the working consumer-side kit: weekly staleness workflow, single-source sentinel script, and dependency-hygiene test suite — copy the pattern, not the drift.
