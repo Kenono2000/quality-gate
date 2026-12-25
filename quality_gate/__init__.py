@@ -17,6 +17,7 @@ from quality_gate.ai_governance import (
     EXTENDED_BANNED_ATTR_CALLS,
     EXTENDED_BANNED_CALLS,
     LEGITIMATE_COMPILE_CONTEXTS,
+    RULE_REGISTRY,
     SUBPROCESS_FUNCS,
     ApprovalCard,
     InvestigationGuardrails,

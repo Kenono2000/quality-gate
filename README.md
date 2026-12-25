@@ -22,7 +22,7 @@ Security rules shouldn't live in someone's head or only in a wiki. `quality-gate
 3. **Agent runtime** — validates an AI agent's actions/tools before they run.
 ## 2. Quick start
 ```bash
-pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git"
+pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@v0.2.0"
 quality-gate --staged --prove .pytest_cache/quality_proof.json   # pre-commit + proof
 quality-gate --diff-base origin/main --sarif results.sarif       # CI + SARIF
 quality-gate --stdin --stdin-path app/auth.py                    # validate an agent patch before writing
@@ -72,7 +72,7 @@ actual_patch_sha256: "..."
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
 
 ## 6. AI governance and guardrails modules
-`quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
+`quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA / SOC-2 / HIPAA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
 - `contracts.py` — `VectorSearchProvider` protocol
 - `schemas.py` — strict `extra="forbid"` models
 - `rbac.py` — `sanitize_roles_for_query()` + parameterized RBAC SQL builder
@@ -80,6 +80,7 @@ actual_patch_sha256: "..."
 - `ast_policy.py` — zero dynamic execution scanner
 - `human_in_the_loop.py` — step/time/token budgets + approval gates
 - `pipeline.py` — `run_governance_gate()` for CLI/CI
+- `soc2_hipaa.py` — deterministic SOC-2 CC6.1/CC6.6/CC7.1/CC8.1 & HIPAA 164.312(a)(b)(c)(e) control validators (9 composable rules) evaluated by `run_governance_gate()`
 - `rules.py` / `validators.py` — invariant rules + source-tree scanners (`os.walk` pruning of `SKIP_DIRS`)
 - `quality_gate.governance` — top-level: `ResponsePolicyGuard`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, and `GovernancePipeline` for inbound/outbound screening
 - `quality_gate.rag_guardrails` — top-level: `GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate()`, and `reorder_chunks_extremities()`
@@ -89,11 +90,11 @@ actual_patch_sha256: "..."
 ## 8. Reusable agent plugin
 `.agents/plugins/python-standards/` bundles rules, skills/templates, and a `PostToolUse` Ruff hook. Consumers register it via `.agents/plugins.json`.
 ## 9. Testing
-- `python -m pytest tests/ -q` → **105 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines).
+- `python -m pytest tests/ -q` → **152 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines; v0.2.0 added the 47-test SOC-2/HIPAA control suite `tests/test_soc2_hipaa_controls.py`).
 - `ruff check --select E,W,F,I,B,S quality_gate/ tests/` → exit 0.
 - CLI `--prove` writes a passing `QualityProofAttestation`.
 ## 10. Status implemented vs planned
-- **Live today:** `pipeline`, `guardrails`, `access_control`, `audit`, `governance`, `rag_guardrails`, `maturity`, `standards_validator`, `cli`.
+- **Live today:** `pipeline`, `guardrails`, `access_control`, `audit`, `governance`, `rag_guardrails`, `maturity`, `standards_validator`, `cli`, `ai_governance.soc2_hipaa`.
 - **Planned (not yet built):** Docker sandbox worker (`agent_worker.py`), OS/tool broker (`broker.py`), egress proxy (`proxy.py`), `guardrail_addon.py`, MCP Broker Mode.
 ## 11. Interview Q and A
 | Question | Answer |
