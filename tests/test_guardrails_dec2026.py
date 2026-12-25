@@ -41,6 +41,54 @@ def test_static_policy_scanner_and_manifest_block_orjson_and_compromised_mcp() -
     assert DependencySupplyChainScanner.scan_manifest(clean_req, "requirements.txt").passed is True
 
 
+def test_floating_vcs_sha_and_tag_refs_pass() -> None:
+    """Immutable refs (40-hex SHA, version tags) and non-dependency URLs pass."""
+    pinned = (
+        "ok-sha @ git+https://github.com/Kenono2000/quality-gate.git@"
+        "4db59fdd8328dc94a0fdff40af88b69c99de70e2\n"
+        "ok-tag @ git+https://example.com/o/r.git@v1.2.3\n"
+        "homepage-only https://github.com/o/r (not a dependency)\n"
+    )
+    res = DependencySupplyChainScanner.scan_manifest(pinned, "requirements.txt")
+    assert res.passed is True, res.violations
+
+
+def test_floating_vcs_moving_branch_and_bare_urls_flagged() -> None:
+    """Moving branch refs and ref-less VCS URLs are blocking violations."""
+    floating = (
+        "float-main @ git+https://github.com/o/r.git@main\n"
+        "float-master @ git+https://github.com/o/r.git@MASTER\n"
+        "bare-url @ git+https://github.com/o/r.git\n"
+        "float-dev @ git+https://github.com/o/r.git@develop\n"
+    )
+    res = DependencySupplyChainScanner.scan_manifest(floating, "requirements.txt")
+    assert res.passed is False
+    assert len(res.violations) == 4
+    assert any("moving branch ref" in v for v in res.violations)
+    assert any("no explicit ref" in v for v in res.violations)
+
+
+def test_uv_lock_moving_branch_stanza_flagged() -> None:
+    """Inline uv-lock git sources tracking a moving branch are flagged."""
+    lock_moving = (
+        '[[package]]\nname = "x"\n'
+        'source = { git = "https://github.com/o/r.git", branch = "main" }\n'
+    )
+    res = DependencySupplyChainScanner.scan_manifest(lock_moving, "uv.lock")
+    assert res.passed is False
+    assert any("moving branch" in v for v in res.violations)
+
+
+def test_uv_lock_pinned_rev_stanza_passes() -> None:
+    """Commit-rev pins in uv-lock git sources pass the immutability check."""
+    lock_pinned = (
+        '[[package]]\nname = "y"\n'
+        'source = { git = "https://github.com/o/r.git", '
+        'rev = "4db59fdd8328dc94a0fdff40af88b69c99de70e2" }\n'
+    )
+    assert DependencySupplyChainScanner.scan_manifest(lock_pinned, "uv.lock").passed is True
+
+
 def test_runtime_tool_pep_blocks_shell_param_transform_and_public_relay_hosts() -> None:
     # CVE-2026-149833: bash parameter transformation & command substitution
     bad_cmd = RuntimeToolPEP.pre_tool_call(

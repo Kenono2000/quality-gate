@@ -3,6 +3,31 @@
 All notable changes to this project are documented in this file.
 Versions follow git tags (semantic-ish: major.minor.patch).
 
+## [0.2.1] - 2026-12-25
+
+### Added
+
+- `DependencySupplyChainScanner.scan_manifest()` now enforces the immutable-ref
+  doctrine: moving branch refs (`git+…@main|master|HEAD|develop|dev|stable|…`),
+  VCS URLs with no explicit ref (default-branch tracking), and uv-lock git
+  stanzas with `branch = "<moving>"` are reported as violations. Findings
+  surface as blocking `DEP-SEC-001` entries through the existing
+  pipeline/CLI/SARIF wiring with zero consumer-side changes. Commit SHAs,
+  version tags, and any other pinned value pass by design. Detection is
+  deliberately conservative: only `git+`-prefixed or `.git`-marked URLs count
+  as dependencies, so homepage/PyPI links are never flagged. Known limitation:
+  bare `ssh` URLs without a `.git` marker may evade detection.
+- Tests: 4 new cases in `tests/test_guardrails_dec2026.py` (pinned SHA/tag refs
+  pass; moving-branch and ref-less URLs flag; lockfile moving-branch flags;
+  lockfile commit-rev passes).
+
+### Notes
+
+- Suite: **156 passed** (was 152); ruff (`E,W,F,I,B,S`) clean.
+- Motivation: companion-app de-vendoring effort — codifies the
+  "immutable refs only" pinning discipline whose absence caused weeks of
+  policy/runtime drift.
+
 ## [0.2.0] - 2026-12-25
 
 De-vendoring Phase 2: absorb the shared governance features that had drifted

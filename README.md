@@ -34,6 +34,7 @@ quality-gate --maturity .                                        # score repo ac
 - **Secrets & hygiene** — hardcoded credentials, merge-conflict markers, secret suppression (`SUPPRESS-001`).
 - **SQL / Compose safety** — `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords.
 - **Supply chain** — flags compromised/vulnerable packages (e.g. `orjson<=3.13.0`, `langgraph` CVEs) across `uv.lock` / `requirements*.txt` / `pyproject.toml`.
+- **Immutable-ref detector** (v0.2.1) — blocks `git+…@main`-style moving branch refs, ref-less VCS URLs, and lockfile `branch = "…"` stanzas in the same manifests; dependencies must pin an immutable 40-hex commit SHA or release tag.
 - **Scope guard** — blocks edits outside an allowed path prefix.
 - **Multi-language static analysis** — Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` checks (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety checks on matching files.
 

@@ -471,6 +471,89 @@ class DependencySupplyChainScanner:
                 violations.append(policy_msg)
         return violations
 
+    # --- Immutable-ref doctrine (v0.2.1) ------------------------------------
+    # VCS dependencies must resolve to fixed commits (40-hex SHA) or release
+    # tags. Branch-tracking refs and ref-less URLs make installs non-reproducible
+    # and enable silent upstream substitution at any future resolution step.
+    _MOVING_BRANCH_REFS = frozenset(
+        {
+            "main",
+            "master",
+            "heads/main",
+            "heads/master",
+            "head",
+            "develop",
+            "dev",
+            "stable",
+            "release",
+            "latest",
+        }
+    )
+    _GIT_VCS_URL_RE = re.compile(r"(?:git\+)?(?:https?|ssh)://[^\s'\"()<>\[\],;]+")
+
+    @classmethod
+    def _floating_ref_violations(cls, raw_line: str, source: str) -> List[str]:
+        """Return a violation when a manifest line installs from a moving VCS ref.
+
+        Conservative detection contract: only ``git+``-prefixed URLs or URLs
+        carrying a ``.git`` marker count as VCS dependencies, so homepage and
+        PyPI links are never flagged. The ref is the text after the ``@``
+        following the final ``.git`` occurrence (ssh userinfo such as
+        ``git@host`` therefore cannot masquerade as a ref). A missing ref, or
+        one listed in ``_MOVING_BRANCH_REFS`` (case-insensitive), is flagged;
+        commit SHAs, version tags, and any other pinned value pass by design.
+        Known limitation: bare ``ssh`` URLs without a ``.git`` marker may evade
+        detection - prefer ``git+https`` forms or include the suffix.
+        """
+        line = raw_line.split("#", 1)[0]
+        violations: List[str] = []
+        for match in cls._GIT_VCS_URL_RE.finditer(line):
+            url = match.group(0)
+            if not url.startswith("git+") and ".git" not in url.lower():
+                continue  # ambiguous plain URL - not provably a VCS dependency
+            git_idx = url.rfind(".git")
+            if git_idx != -1:
+                tail = url[git_idx + len(".git") :]
+                ref = tail[1:] if tail.startswith("@") else ""
+            else:
+                _body, sep, ref = url.rpartition("@")
+                ref = ref if sep else ""
+            normalized = re.sub(r"""^['\"(),;]+|['\"(),;]+$""", "", ref).lower()
+            if not normalized:
+                violations.append(
+                    f"{source}: VCS dependency installs from no explicit ref "
+                    f"(tracks the default branch): '{url}'. Pin an immutable "
+                    "40-hex commit SHA or a release tag."
+                )
+            elif normalized in cls._MOVING_BRANCH_REFS:
+                violations.append(
+                    f"{source}: VCS dependency tracks moving branch ref "
+                    f"'{ref}': '{url}'. Replace with an immutable 40-hex commit "
+                    "SHA or a tagged release (supply-chain substitution risk)."
+                )
+        return violations
+
+    @classmethod
+    def _uv_lock_moving_branch_violations(cls, content: str, filename: str) -> List[str]:
+        """Flag uv-lock git-source stanzas pinned to moving branch names.
+
+        Matches ``branch = "<moving>"`` assignments anywhere in a line (inline
+        ``source = { git = ..., branch = ... }`` tables or standalone keys).
+        Commit ``rev``/``tag`` pins pass.
+        """
+        violations: List[str] = []
+        pattern = re.compile(
+            r"""\bbranch\s*=\s*["'](main|master|HEAD|develop|dev|stable|release|latest)["']""",
+            re.IGNORECASE,
+        )
+        for match in pattern.finditer(content):
+            line_no = content.count("\n", 0, match.start()) + 1
+            violations.append(
+                f"{filename}:{line_no}: lockfile git source tracks moving branch "
+                f"'{match.group(1)}'. Re-resolve against an immutable commit rev."
+            )
+        return violations
+
     @classmethod
     def scan_manifest(
         cls,
@@ -538,6 +621,15 @@ class DependencySupplyChainScanner:
                         deny_by_default=deny_by_default,
                     )
                 )
+
+        # v0.2.1 immutable-ref doctrine: flag moving/unpinned VCS sources so
+        # DEP-SEC-001 blocking findings propagate to hooks, CI, and SARIF via
+        # the single pipeline wrapper - no consumer-side wiring required.
+        if filename.endswith("uv.lock"):
+            violations.extend(cls._uv_lock_moving_branch_violations(content, filename))
+        else:
+            for idx, raw_line in enumerate(content.splitlines(), start=1):
+                violations.extend(cls._floating_ref_violations(raw_line, f"{filename}:{idx}"))
 
         return GuardrailResult(
             passed=len(violations) == 0,
