@@ -8,6 +8,7 @@
 - [4. How standards are validated from changed code](#4-how-standards-are-validated-from-changed-code)
 - [5. AI agent runtime guardrails](#5-ai-agent-runtime-guardrails)
 - [6. AI governance and guardrails modules](#6-ai-governance-and-guardrails-modules)
+- [6.5 Deterministic RAG answer score improvement pipeline](#65-deterministic-rag-answer-score-improvement-pipeline)
 - [7. Maturity scoring](#7-maturity-scoring)
 - [8. Reusable agent plugin](#8-reusable-agent-plugin)
 - [9. Testing](#9-testing)
@@ -18,9 +19,11 @@
 - [14. Downstream consumption doctrine](#14-downstream-consumption-doctrine)
 ## 1. Why it exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
-1. **Commit time** (pre-commit hook) — fast, diff-only checks.
-2. **CI** (GitHub Actions + SARIF) — blocks PRs with findings.
-3. **Agent runtime** — validates an AI agent's actions/tools before they run.
+| Stage | Enforcement | Focus |
+|---|---|---|
+| Commit time | Pre-commit hook | Fast, diff-only checks |
+| CI | GitHub Actions + SARIF | Blocks PRs with findings |
+| Agent runtime | `RuntimeToolPEP` | Validates AI-agent actions and tools before execution |
 ## 2. Quick start
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@v0.2.0"
@@ -31,25 +34,23 @@ quality-gate --maturity .                                        # score repo ac
 ```
 **Exit codes:** `0` pass · `1` blocking findings · `2` config/policy error.
 ## 3. What it checks
-- **AST static analysis** — blocks `eval`, `exec`, `pickle`, unsafe `yaml.load`, and alias-import bypasses.
-- **Secrets & hygiene** — hardcoded credentials, merge-conflict markers, secret suppression (`SUPPRESS-001`).
-- **SQL / Compose safety** — `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords.
-- **Supply chain** — flags compromised/vulnerable packages (e.g. `orjson<=3.13.0`, `langgraph` CVEs) across `uv.lock` / `requirements*.txt` / `pyproject.toml`.
-- **Immutable-ref detector** (v0.2.1) — blocks `git+…@main`-style moving branch refs, ref-less VCS URLs, and lockfile `branch = "…"` stanzas in the same manifests; dependencies must pin an immutable 40-hex commit SHA or release tag.
-- **Scope guard** — blocks edits outside an allowed path prefix.
-- **Multi-language static analysis** — Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` checks (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety checks on matching files.
-
+| Check | Scope |
+|---|---|
+| AST static analysis | Blocks `eval`, `exec`, `pickle`, unsafe `yaml.load`, and alias-import bypasses. |
+| Secrets and hygiene | Hardcoded credentials, merge-conflict markers, secret suppression (`SUPPRESS-001`). |
+| SQL and Compose safety | `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords. |
+| Supply chain | Flags compromised/vulnerable packages (e.g. `orjson<=3.13.0`, `langgraph` CVEs) across `uv.lock`, `requirements*.txt`, and `pyproject.toml`. |
+| Immutable-ref detector (v0.2.1) | Blocks `git+…@main`-style moving branch refs, ref-less VCS URLs, and lockfile `branch = "…"` stanzas; requires a 40-hex commit SHA or release tag. |
+| Scope guard | Blocks edits outside an allowed path prefix. |
+| Multi-language static analysis | Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety on matching files. |
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
-
 ## 4. How standards are validated from changed code
-The validation flow is:
-```text
-git changes (.staged / --commit / paths)
-    → collect changed file contents
-    → QualityControlPipeline (secrets, AST, language checks)
-    → RuffStandardsGate
-    → run_governance_gate (NIST/ISO/EU-CRA + SOC-2/HIPAA rules)
-    → QualityProofAttestation (exit 0/1)
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    A["git changes (.staged / --commit / paths)"] --> B["Collect changed file contents"] --> C["QualityControlPipeline (secrets, AST, language)"] --> D["RuffStandardsGate"] --> E["run_governance_gate (NIST / ISO / EU-CRA / SOC-2 / HIPAA)"] --> F["QualityProofAttestation (exit 0 / 1)"]
+    style A fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
+    style F fill:#0f1623,stroke:#10b981,color:#e2e8f0
 ```
 Policy-driven configuration via `.quality-gate.yaml`:
 ```yaml
@@ -72,7 +73,6 @@ actual_patch_sha256: "..."
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
-
 ## 6. AI governance and guardrails modules
 `quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA / SOC-2 / HIPAA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
 - `contracts.py` — `VectorSearchProvider` protocol
@@ -86,18 +86,44 @@ actual_patch_sha256: "..."
 - `rules.py` / `validators.py` — invariant rules + source-tree scanners (`os.walk` pruning of `SKIP_DIRS`)
 - `quality_gate.governance` — top-level: `ResponsePolicyGuard`, `DomainComplianceGuard`, `PIIScanner`, `UntrustedContentSanitizer`, `ContentModerationGate`, and `GovernancePipeline` for inbound/outbound screening
 - `quality_gate.rag_guardrails` — top-level: `GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate()`, and `reorder_chunks_extremities()`
-- `policies/*.json` — context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) + `medical_legal_rules.json`
+- `quality_gate.rag_guardrails.answer_improver` — deterministic RAG answer score-improvement pipeline that post-processes model answers to raise governance quality without LLM regeneration where possible (see section 6.5)
+- `policies/*.json` - context presets (`customer_support`, `sales_marketing`, `internal_hr`, `medical`, `legal`) + `medical_legal_rules.json`
+
+### 6.5 Deterministic RAG answer score improvement pipeline
+
+The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py`, a deterministic post-processing pipeline that raises RAG answers toward the governance quality bar without requiring LLM regeneration where possible. It consumes `quality_gate.rag_guardrails` primitives (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) and runs five ordered passes:
+
+| Step | What it does | Defect class addressed |
+|---|---|---|
+| **Plumbing-language scrub** | Removes retrieval-plumbing narration ("the context shows…", "according to the authorized context…") | Leaked retrieval metadata in user-facing answers |
+| **Quote demotion** | Strips quotation marks from non-verbatim quoted spans; paraphrases stop masquerading as verbatim quotes | Paraphrased scripture/text inside quotation marks |
+| **Closing-quote repair** | Closes unterminated double quotation marks | Malformed punctuation |
+| **Citation injection** | Appends `[Doc: <Title>, Chunk N]` to verbatim quotes and verbatim text passages (8+ word sliding-window match against context) | Missing mandatory inline citations |
+| **Care-note routing** | Appends emotional-distress care note (trusted friend / pastor / counselor) before the closing sentence when the user query shows distress | Unanswered distress disclosure |
+
+Each pass is a pure function over strings + chunk dicts — no LLM calls. The pipeline returns an `ImproveResult` carrying `score_before`, `score_after`, `changes`, `needs_regeneration`, and counters for citations added, quotes demoted, plumbing leaks scrubbed, and care notes appended.
+
+**Regeneration fallback:** When deterministic fixes can't raise the score above threshold (0.90 default), `improve_answer_to_threshold()` returns `needs_regeneration` and `regeneration_prompt()` builds a targeted model re-prompt listing the exact defects (which quotes are non-verbatim, which claims need citations, correct verse text, etc.) so the model can regenerate with explicit correction instructions.
+
+**Router wiring:** All four endpoints (`/query`, `/query/stream` in both `app/api/rag.py` and `app/main.py`) call `_apply_answer_improvement()` after output governance, passing `gate_blocked` so grounding-gate-blocked refusals pass through unchanged.
+
+**Example:** A quoted paraphrase of Philippians 4:11 (`"I am not saying this because I am in need… whatever the circumstances."`) is demoted to plain text, a verbatim match of Philippians 4:11 gets `[Doc: Philippians, Chunk 0]` appended, and a distressed query ("i feel very worthless") gets the care note appended — all deterministically, with zero model latency.
+
 ## 7. Maturity scoring
 `AutonomyMaturityEvaluator` scores any repo Level 1–5 across 8 pillars (lint/type config, tests, docs, sandbox, observability, security automation, …).
 ## 8. Reusable agent plugin
 `.agents/plugins/python-standards/` bundles rules, skills/templates, and a `PostToolUse` Ruff hook. Consumers register it via `.agents/plugins.json`.
 ## 9. Testing
-- `python -m pytest tests/ -q` → **152 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines; v0.2.0 added the 47-test SOC-2/HIPAA control suite `tests/test_soc2_hipaa_controls.py`).
-- `ruff check --select E,W,F,I,B,S quality_gate/ tests/` → exit 0.
-- CLI `--prove` writes a passing `QualityProofAttestation`.
+| Command | Result |
+|---|---|
+| `python -m pytest tests/ -q` | **152 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines; v0.2.0 added the 47-test SOC-2/HIPAA suite `tests/test_soc2_hipaa_controls.py`). |
+| `ruff check --select E,W,F,I,B,S quality_gate/ tests/` | Exit `0`. |
+| `quality-gate --staged --prove ...` | Writes a passing `QualityProofAttestation`. |
 ## 10. Status implemented vs planned
-- **Live today:** `pipeline`, `guardrails`, `access_control`, `audit`, `governance`, `rag_guardrails`, `maturity`, `standards_validator`, `cli`, `ai_governance.soc2_hipaa`.
-- **Planned (not yet built):** Docker sandbox worker (`agent_worker.py`), OS/tool broker (`broker.py`), egress proxy (`proxy.py`), `guardrail_addon.py`, MCP Broker Mode.
+| Status | Components |
+|---|---|
+| Live today | `pipeline`, `guardrails`, `access_control`, `audit`, `governance`, `rag_guardrails`, `maturity`, `standards_validator`, `cli`, `ai_governance.soc2_hipaa`. |
+| Planned (not yet built) | Docker sandbox worker (`agent_worker.py`), OS/tool broker (`broker.py`), egress proxy (`proxy.py`), `guardrail_addon.py`, MCP Broker Mode. |
 ## 11. Interview Q and A
 | Question | Answer |
 |---|---|
@@ -107,7 +133,7 @@ actual_patch_sha256: "..."
 | How is a human approval protected? | HMAC signature + single-use nonce + TTL + args-hash pinning + no self-approval. |
 | What's the split with the RAG repo? | `quality-gate` is the shared policy/contract layer; the RAG repo imports and enforces it. |
 ## 12. Key numbers
-Exit codes `0/1/2` · SARIF 2.1.0 output · **105 tests pass** · policy pinned by SHA-256 `policy_hash`.
+Exit codes `0/1/2` · SARIF 2.1.0 output · **152 tests pass** · policy pinned by SHA-256 `policy_hash`.
 ## 13. Guardrail improvement backlog
 Additive proposals mapped to current modules (source untouched; not yet implemented):
 | Area | Current State | Proposed Improvement | Reference |
