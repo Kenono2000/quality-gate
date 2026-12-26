@@ -53,15 +53,21 @@ def rule_empty_roles_short_circuit(adapter: Any) -> Tuple[bool, str]:
     pool when ``user_roles`` resolves to empty.
     """
     try:
-        loop = asyncio.get_event_loop()
+        asyncio.get_running_loop()
     except RuntimeError:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+        in_running_loop = False
+    else:
+        in_running_loop = True
 
     try:
-        result = loop.run_until_complete(
-            adapter.search("test", [0.0] * 1536, [], limit=1)
-        )
+        coro = adapter.search("test", [0.0] * 1536, [], limit=1)
+        if in_running_loop:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                result = pool.submit(asyncio.run, coro).result()
+        else:
+            result = asyncio.run(coro)
     except Exception as exc:  # pragma: no cover - defensive
         return False, f"Empty roles raised instead of short-circuiting: {exc!r}"
 
