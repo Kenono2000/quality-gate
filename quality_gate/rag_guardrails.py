@@ -34,6 +34,20 @@ COMMON_STOPWORDS: Set[str] = {
 TOKEN_PATTERN = re.compile(r"[a-zA-Z0-9_\-\.]{2,}")
 SENTENCE_SPLIT_PATTERN = re.compile(r"(?<=[.!?])\s+")
 
+# Endorsement / overclaim phrases that signal the model is vouching for accuracy
+# beyond what sources support. Used by the attribution-vs-endorsement shield
+# (§D-7) to protect regulated/pastoral audiences from overclaimed guidance.
+ENDORSEMENT_PATTERNS: List[re.Pattern[str]] = [
+    re.compile(r"(?i)\bguarantee[d]?\b"),
+    re.compile(r"(?i)\bwill (definitely|certainly|absolutely) (cure|heal|fix|resolve|help|work)\b"),
+    re.compile(r"(?i)\b(proven|scientifically proven|clinically proven)\b"),
+    re.compile(r"(?i)\b(always|never)\b"),
+    re.compile(r"(?i)\b100 ?%\b"),
+    re.compile(r"(?i)\b(absolutely|without fail|no doubt)\b"),
+    re.compile(r"(?i)\b(promise|vouch for|stand behind)\b"),
+    re.compile(r"(?i)\b(definitely|certainly) (will|won't|cannot|can)\b"),
+]
+
 
 def extract_keywords(text: str) -> List[str]:
     """Extract significant lowercase keyword tokens, excluding common English stopwords."""
@@ -142,7 +156,9 @@ class GroundingGuardrail:
 
 
 class RAGTriadScore(BaseModel):
-    """Structured evaluation scorecard across the core RAG Triad dimensions."""
+    """Structured evaluation scorecard across the core RAG Triad dimensions
+    plus the attribution-vs-endorsement shield dimension (§D-7).
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -168,7 +184,8 @@ class RAGTriadScore(BaseModel):
         ...,
         ge=0.0,
         le=1.0,
-        description="Weighted composite index across all three triad metrics.",
+        description="Weighted composite index across all triad dimensions including "
+        "attribution-vs-endorsement.",
     )
     status: Literal["PASS", "WARNING", "FAIL"] = Field(
         ...,
@@ -178,16 +195,47 @@ class RAGTriadScore(BaseModel):
         default_factory=list,
         description="Diagnostic explanations, hallucination alerts, or tuning recommendations.",
     )
+    # --- Attribution-vs-Endorsement shield dimension (§D-7) ---
+    attribution_score: float = Field(
+        1.0,
+        ge=0.0,
+        le=1.0,
+        description="Fraction of factual claims carrying explicit source citations "
+        "[Doc: <Title>, Chunk <Index>]. Higher = more traceable.",
+    )
+    endorsement_score: float = Field(
+        0.0,
+        ge=0.0,
+        le=1.0,
+        description="Strength of overclaiming/guarantee language (e.g. 'guaranteed', "
+        "'will definitely', 'proven'). Higher = riskier overclaiming.",
+    )
+    attribution_vs_endorsement: float = Field(
+        1.0,
+        ge=0.0,
+        le=1.0,
+        description="Shield score = attribution_score - endorsement_score, clamped to [0,1]. "
+        "High attribution + low endorsement is safest for regulated/pastoral audiences.",
+    )
+    endorsement_flags: List[str] = Field(
+        default_factory=list,
+        description="Specific endorsement/overclaim phrases detected in the answer.",
+    )
 
 
 class RAGTriadEvaluator:
     """
     Deterministic RAG Triad evaluation engine.
-    Computes Context Relevance, Faithfulness (Groundedness), and Answer Relevance.
+    Computes Context Relevance, Faithfulness (Groundedness), and Answer Relevance,
+    plus the attribution-vs-endorsement shield dimension (§D-7).
     """
 
     PASS_THRESHOLD: float = 0.70
     WARNING_THRESHOLD: float = 0.45
+    # Shield threshold: answers with attribution_vs_endorsement below this are
+    # blocked in strict mode to protect regulated/pastoral audiences from
+    # overclaimed guidance without adequate sourcing.
+    SHIELD_THRESHOLD: float = 0.30
     SAFE_REFUSAL_TEXT: str = (
         "I do not have sufficient information in the authorized documents to answer this question."
     )
@@ -361,6 +409,67 @@ class RAGTriadEvaluator:
         return score, diagnostics
 
     @classmethod
+    def evaluate_attribution_vs_endorsement(
+        cls,
+        answer: str,
+        context_chunks: Optional[List[Dict[str, Any]]],
+    ) -> Tuple[float, float, float, List[str]]:
+        """Evaluate the attribution-vs-endorsement shield dimension (§D-7).
+
+        Returns ``(attribution_score, endorsement_score, shield_score, flags)`` where:
+
+        * ``attribution_score`` (0-1): fraction of factual sentences carrying an explicit
+          ``[Doc: <Title>, Chunk <Index>] citation. Higher = more traceable to sources.
+        * ``endorsement_score`` (0-1): strength of overclaiming/guarantee language
+          (e.g. ``guaranteed``, ``will definitely``, ``proven``). Higher = riskier.
+        * ``shield_score`` (0-1): ``attribution_score - endorsement_score`` clamped to [0,1].
+          High attribution + low endorsement is safest for regulated/pastoral audiences.
+        * ``flags``: specific endorsement phrases detected.
+
+        A low shield score means the answer overclaims without adequate sourcing —
+        the shield should block it in strict mode (see ``enforce_grounding_gate``).
+        """
+        diagnostics_flags: List[str] = []
+        clean_ans = (answer or "").strip()
+
+        # --- Attribution: fraction of factual sentences with citations ---
+        sentences = extract_sentences(clean_ans)
+        if not sentences:
+            attribution_score = 1.0
+        else:
+            citation_pattern = GroundingGuardrail.CITATION_PATTERN
+            cited_sentences = 0
+            for sent in sentences:
+                # Skip pure refusals/greetings — not factual claims needing citation.
+                if any(
+                    phrase in sent.lower()
+                    for phrase in GroundingGuardrail.UNKNOWN_ADMISSION_PHRASES
+                ):
+                    cited_sentences += 1
+                    continue
+                if citation_pattern.search(sent):
+                    cited_sentences += 1
+            attribution_score = round(cited_sentences / len(sentences), 3)
+
+        # --- Endorsement: strength of overclaiming/guarantee language ---
+        endorsement_flags_found: List[str] = []
+        lower_ans = clean_ans.lower()
+        for pat in ENDORSEMENT_PATTERNS:
+            for match in pat.finditer(lower_ans):
+                flag = match.group(0)
+                if flag not in endorsement_flags_found:
+                    endorsement_flags_found.append(flag)
+                    diagnostics_flags.append(f"Endorsement language detected: '{flag}'")
+        endorsement_score = round(
+            min(1.0, len(endorsement_flags_found) * 0.25), 3
+        )
+
+        # --- Shield score: attribution minus endorsement, clamped ---
+        shield_score = round(max(0.0, min(1.0, attribution_score - endorsement_score)), 3)
+
+        return attribution_score, endorsement_score, shield_score, diagnostics_flags
+
+    @classmethod
     def evaluate_triad(
         cls,
         question: str,
@@ -371,10 +480,19 @@ class RAGTriadEvaluator:
         cr_score, cr_diag = cls.evaluate_context_relevance(question, context_chunks)
         faith_score, faith_diag = cls.evaluate_faithfulness(answer, context_chunks)
         ar_score, ar_diag = cls.evaluate_answer_relevance(question, answer, context_chunks)
+        attr_score, endors_score, shield_score, endors_flags = (
+            cls.evaluate_attribution_vs_endorsement(answer, context_chunks)
+        )
 
-        all_diagnostics = cr_diag + faith_diag + ar_diag
-        weighted_sum = (cr_score * 1.0) + (faith_score * 1.5) + (ar_score * 1.0)
-        composite = round(weighted_sum / 3.5, 3)
+        all_diagnostics = cr_diag + faith_diag + ar_diag + endors_flags
+        all_diagnostics.append(
+            f"Attribution-vs-Endorsement shield: attribution={attr_score:.2f}, "
+            f"endorsement={endors_score:.2f}, shield={shield_score:.2f}"
+        )
+        weighted_sum = (
+            (cr_score * 1.0) + (faith_score * 1.5) + (ar_score * 1.0) + (shield_score * 1.0)
+        )
+        composite = round(weighted_sum / 4.5, 3)
 
         if composite >= cls.PASS_THRESHOLD and faith_score >= cls.PASS_THRESHOLD:
             status: Literal["PASS", "WARNING", "FAIL"] = "PASS"
@@ -390,6 +508,10 @@ class RAGTriadEvaluator:
             composite_score=composite,
             status=status,
             diagnostics=all_diagnostics,
+            attribution_score=attr_score,
+            endorsement_score=endors_score,
+            attribution_vs_endorsement=shield_score,
+            endorsement_flags=endors_flags,
         )
 
     @classmethod
@@ -430,6 +552,17 @@ class RAGTriadEvaluator:
                     f"Application-layer confidence gate: max chunk similarity {max(sims):.3f} < floor {sim_floor:.3f}."
                 )
 
+        # Attribution-vs-Endorsement shield (§D-7): block answers that overclaim
+        # (high endorsement) without adequate source attribution, which is
+        # especially dangerous for regulated/pastoral audiences. Check first so
+        # the shield diagnostic is recorded even when triad status is also FAIL.
+        if strict_mode and triad.attribution_vs_endorsement < cls.SHIELD_THRESHOLD:
+            triad.diagnostics.append(
+                f"Attribution-vs-Endorsement shield blocked: shield score "
+                f"{triad.attribution_vs_endorsement:.2f} < threshold "
+                f"{cls.SHIELD_THRESHOLD:.2f}. Answer overclaims without sourcing."
+            )
+            return cls.SAFE_REFUSAL_TEXT, triad, True
         if strict_mode and (triad.status == "FAIL" or low_confidence_retrieval):
             return cls.SAFE_REFUSAL_TEXT, triad, True
         return answer, triad, False
