@@ -357,6 +357,81 @@ class DependencySupplyChainScanner:
             (1, 2, 4),
             "CVE-2026-14742: weak hash algorithm in task result cache `_freeze`; upgrade >=1.2.5.",
         ),
+        "langchain-text-splitters": (
+            (0, 0, 0),
+            (1, 1, 1),
+            "CVE-2026-41481; upgrade >=1.1.2.",
+        ),
+        "langgraph-cli": (
+            (0, 4, 15),
+            (0, 4, 32),
+            "CVE-2026-115885: CLI token leak via verbose logging; upgrade outside 0.4.15-0.4.32 or remove.",
+        ),
+        "open": (
+            (7, 2, 0),
+            (11, 0, 0),
+            "CVE-2026-119025: Windows/WSL URL launcher subexpression injection; upgrade >11.0.0.",
+        ),
+        "mcp-python-interpreter": (
+            (1, 2, 4),
+            (1, 2, 5),
+            "CVE-2026-155815: unauthenticated HTTP RCE; upgrade >=1.2.6 or remove.",
+        ),
+        "cli-mcp-server": (
+            (0, 0, 0),
+            (0, 2, 5),
+            "CVE-2026-155816 / CVE-2026-25871: sibling-prefix path escape; upgrade >0.2.5.",
+        ),
+        "langgraph-checkpoint-postgres": (
+            (0, 0, 0),
+            (3, 1, 2),
+            "CVE-2026-115883: dotted namespace crossover; upgrade >=3.1.3.",
+        ),
+        "mcp-atlassian": (
+            (0, 0, 0),
+            (0, 24, 8),
+            "CVE-2026-152979 / CVE-2026-152952 / CVE-2026-145476: SSE auth bypass, SSRF, JQLi; upgrade >=0.24.9.",
+        ),
+        "one-mcp": (
+            (0, 0, 0),
+            (1, 0, 13),
+            "CVE-2026-159135: installed-tool credential disclosure; upgrade >1.0.13.",
+        ),
+        "mcp-memory-service": (
+            (0, 0, 0),
+            (12, 5, 999),
+            "CVE-2026-157289: loopback HTTP/SSE CSRF; upgrade >=12.6.0.",
+        ),
+        "mongodb-mcp-server": (
+            (3, 0, 0),
+            (3, 5, 999),
+            "CVE-2026-159017: multi-user export disclosure; upgrade >3.5.999.",
+        ),
+        "future-agi": (
+            (0, 0, 0),
+            (1, 63, 999),
+            "CVE-2026-160107: OAuth callback reflected XSS; upgrade >=1.64.0.",
+        ),
+        "emcp-tools": (
+            (0, 0, 0),
+            (3, 23, 4),
+            "CVE-2026-160407: leading-whitespace protected-meta auth bypass; upgrade >=3.23.5.",
+        ),
+        "emcp-lite": (
+            (0, 0, 0),
+            (1, 0, 19),
+            "CVE-2026-160407: leading-whitespace protected-meta auth bypass; upgrade >=1.0.20.",
+        ),
+        "mcp-for-stata": (
+            (0, 0, 0),
+            (1, 22, 0),
+            "CVE-2026-159269: Windows subprocess dofile_path OS command injection; upgrade >1.22.0.",
+        ),
+        "ai-workflow-automation-ai-agent-hub": (
+            (0, 0, 0),
+            (2, 0, 9),
+            "CVE-2026-159313: AtlasAiDev MCP Server stored XSS; upgrade >=2.0.10.",
+        ),
     }
     _UV_BLOCK_RE = re.compile(
         r'\[\[package\]\]\s+name\s*=\s*"([^"]+)"\s+version\s*=\s*"([^"]+)"',
@@ -923,6 +998,18 @@ class RuntimeToolPEP:
             audit_summary=f"Validated {len(targets)} URL(s): {len(violations)} violation(s).",
         )
 
+    # Canonicalization for authorization checks (CVE-2026-160407 class): strip
+    # surrounding whitespace and C0/DEL control padding so values like " .env"
+    # or "\tconfig" cannot slip past prefix/denylist comparisons that run on
+    # the raw string. Authorization inspects the canonical form; original
+    # values are never mutated in place.
+    _CONTROL_PADDING_RE = re.compile(r"^[\s\x00-\x1f\x7f]+|[\s\x00-\x1f\x7f]+$")
+
+    @classmethod
+    def _canonical_for_authorization(cls, value: str) -> str:
+        """Return ``value`` stripped of leading/trailing whitespace/control padding."""
+        return cls._CONTROL_PADDING_RE.sub("", str(value or ""))
+
     @classmethod
     def validate_path(
         cls,
@@ -931,7 +1018,7 @@ class RuntimeToolPEP:
         workspace_root: str | Path | None = None,
     ) -> GuardrailResult:
         """Canonicalize a path and block traversal or workspace-jail escapes."""
-        raw = str(path or "")
+        raw = cls._canonical_for_authorization(str(path or ""))
         decoded = unquote(raw)
         if not raw or "\x00" in raw or "\x00" in decoded:
             return GuardrailResult(passed=False, violations=["Invalid empty or NUL-byte path."], audit_summary="Path rejected.")
@@ -962,7 +1049,7 @@ class RuntimeToolPEP:
     @classmethod
     def validate_shell_command(cls, command: str) -> GuardrailResult:
         """Block shell auto-approval bypasses (${var@P}, $(), backticks, chained shells; CVE-2026-149833)."""
-        raw = str(command or "")
+        raw = cls._canonical_for_authorization(str(command or ""))
         violations: List[str] = []
         if cls._SHELL_PARAM_TRANSFORM_RE.search(raw):
             violations.append(
@@ -1435,19 +1522,23 @@ class RuntimeToolPEP:
                 return
             if not isinstance(val, str):
                 return
-            lower_val = val.strip().lower()
+            # Normalize BEFORE protected-key/path authorization (CVE-2026-160407
+            # class): whitespace/control-padded values like " .env" must not
+            # bypass denylists, jail checks, or high-risk prefix matching.
+            canon_val = cls._canonical_for_authorization(val)
+            lower_val = canon_val.lower()
             if key_hint in cls._URL_ARG_KEYS or re.match(r"^(?:https?|ftp|file|gopher|dict|ldap|ldaps)://", lower_val):
                 res = cls.validate_url(
-                    val,
+                    canon_val,
                     allowed_hosts=allowed_hosts or None,
                     deny_unallowlisted_egress=deny_unallowlisted,
                 )
                 violations.extend(res.violations)
             elif key_hint in cls._PATH_ARG_KEYS:
-                res = cls.validate_path(val, workspace_root=workspace_root)
+                res = cls.validate_path(canon_val, workspace_root=workspace_root)
                 violations.extend(res.violations)
                 if norm_hr_prefixes and not approval_verified:
-                    norm_path = unquote(val).replace("\\", "/").lstrip("./").lower()
+                    norm_path = unquote(canon_val).replace("\\", "/").lstrip("./").lower()
                     if any(
                         norm_path == pref.rstrip("/") or norm_path.startswith(pref) or f"/{pref}" in norm_path
                         for pref in norm_hr_prefixes
@@ -1456,7 +1547,7 @@ class RuntimeToolPEP:
                             f"Path '{val}' matches high_risk_prefixes and requires verified HITL approval (PolicyBundle)."
                         )
             elif key_hint in cls._SHELL_ARG_KEYS:
-                res = cls.validate_shell_command(val)
+                res = cls.validate_shell_command(canon_val)
                 violations.extend(res.violations)
 
         _walk("", args)

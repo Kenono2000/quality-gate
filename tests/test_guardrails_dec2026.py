@@ -675,3 +675,73 @@ def test_dec_19_2026_policy_enforcement_attestation_hitl_audit_rag_and_standards
     )
     assert len(validate_compose_security(compose_bad)) == 2
     assert validate_sql_security("SELECT pg_read_file('/etc/passwd');")
+
+
+def test_normalize_before_authorize_blocks_padded_protected_paths() -> None:
+    """CVE-2026-160407 class: whitespace/control padding must not bypass protected-path
+    authorization. ``pre_tool_call`` canonicalizes argument values strictly before
+    denylist/jail/high-risk-prefix checks, and ``validate_path`` canonicalizes at entry."""
+    policy = PolicyBundle.from_dict({"deny_by_default": True})
+    # Default high_risk_prefixes includes ".env", "schema.sql", ".github/workflows/".
+    for padded in (" .env", "\t.env", " .github/workflows/ci.yml\n", " \x0bschema.sql"):
+        res = RuntimeToolPEP.pre_tool_call(
+            "write_file",
+            {"file_path": padded},
+            policy=policy,
+        )
+        assert not res.passed, f"padded path {padded!r} must require approval"
+        assert any("high_risk_prefixes" in v for v in res.violations), res.violations
+
+    # Clean, unprotected paths still pass without approval.
+    ok = RuntimeToolPEP.pre_tool_call("read_file", {"file_path": "docs/readme.md"}, policy=policy)
+    assert ok.passed, ok.violations
+
+    # Padding-only values canonicalize to empty and are rejected fail-closed.
+    assert not RuntimeToolPEP.validate_path("   \t ").passed
+
+    # Direct helper contract.
+    assert RuntimeToolPEP._canonical_for_authorization(" \t.env\r\n") == ".env"
+
+
+def test_new_dec2026_supply_chain_ranges_flagged() -> None:
+    """Dec-2026 backlog ranges (langchain-text-splitters, mcp-python-interpreter, open,
+    mongodb-mcp-server, emcp-tools, ...) flag vulnerable pins and pass patched ones."""
+    bad = DependencySupplyChainScanner.scan_manifest(
+        "langchain-text-splitters==1.1.1\n"
+        "mcp-python-interpreter==1.2.4\n"
+        "open==9.0.0\n"
+        "mongodb-mcp-server==3.5.0\n"
+        "emcp-tools==3.23.4\n",
+        "requirements.txt",
+    )
+    assert not bad.passed
+    assert len(bad.violations) == 5
+
+    good = DependencySupplyChainScanner.scan_manifest(
+        "langchain-text-splitters==1.1.3\n"  # companion-app pin - must stay green
+        "mcp-python-interpreter==1.2.6\n"
+        "open==11.1.0\n",
+        "requirements.txt",
+    )
+    assert good.passed, good.violations
+
+
+def test_sarif_driver_version_from_package_metadata() -> None:
+    """SARIF tool.driver.version resolves from installed package metadata instead of
+    the previously hardcoded stale '0.1.0'."""
+    from importlib.metadata import version as pkg_version
+
+    from quality_gate.pipeline import Finding, QualityReport, Severity
+
+    report = QualityReport(
+        passed=False,
+        findings=[
+            Finding(rule_id="SEC-001", severity=Severity.BLOCKING, path="a.py", message="secret")
+        ],
+        blocking_count=1,
+        warning_count=0,
+        languages=["python"],
+    )
+    driver = report.to_sarif()["runs"][0]["tool"]["driver"]
+    assert driver["name"] == "quality-gate"
+    assert driver["version"] == pkg_version("quality-gate")
