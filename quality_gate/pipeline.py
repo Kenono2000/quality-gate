@@ -21,6 +21,7 @@ from quality_gate.guardrails import (
     PolicyBundle,
     StaticPolicyScanner,
 )
+from quality_gate.skill_scanner import scan_skill_manifest
 from quality_gate.standards_validator import validate_compose_security, validate_sql_security
 
 try:  # pragma: no cover - environment-dependent metadata lookup
@@ -474,6 +475,18 @@ def _evaluate_single_file(
             for err in dep_res.violations:
                 per_findings.append(
                     Finding(rule_id="DEP-SEC-001", severity=Severity.BLOCKING, path=path, message=err)
+                )
+        elif norm_name == "skill.md" or norm_name.endswith(".skill.md"):
+            skill_findings = scan_skill_manifest(content, path)
+            for f in skill_findings:
+                per_findings.append(
+                    Finding(
+                        rule_id=f.rule_id,
+                        severity=Severity.BLOCKING,
+                        path=f.file_path,
+                        message=f.message,
+                        line=f.line,
+                    )
                 )
 
     return per_findings, suppressions, lang, is_hunked

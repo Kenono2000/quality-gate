@@ -75,6 +75,13 @@ from quality_gate.rag_guardrails import (
     extract_sentences,
     reorder_chunks_extremities,
 )
+from quality_gate.skill_scanner import (
+    SkillFinding,
+    SkillManifestScanner,
+    scan_skill_directory,
+    scan_skill_manifest,
+    skill_scanner,
+)
 
 __all__ = [
     "AccessDecision",
@@ -120,6 +127,8 @@ __all__ = [
     "SearchRequest",
     "SearchResponse",
     "SecureBaseModel",
+    "SkillFinding",
+    "SkillManifestScanner",
     "UserClaims",
     "VectorSearchProvider",
     "build_allowed_roles_sql",
@@ -138,6 +147,9 @@ __all__ = [
     "sanitize_untrusted_chunk",
     "scan_directory",
     "scan_file",
+    "scan_skill_directory",
+    "scan_skill_manifest",
+    "skill_scanner",
     "scan_source",
     "scan_text",
     "ScopeGuard",
