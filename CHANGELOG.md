@@ -3,6 +3,41 @@
 All notable changes to this project are documented in this file.
 Versions follow git tags (semantic-ish: major.minor.patch).
 
+## [Unreleased]
+
+### Changed
+
+- `ai_governance.rbac.sanitize_roles_for_query` renamed to
+  `sanitize_roles_for_prefilter`, resolving the export-name collision with
+  `quality_gate.access_control.sanitize_roles_for_query` (same name, different
+  semantics: identifier-shape cleaning vs known-role allowlist filtering). The
+  top-level façade was always bound to the access_control variant; only direct
+  `quality_gate.ai_governance.*` consumers are affected.
+- SARIF `tool.driver.version` now resolves from installed package metadata
+  (`importlib.metadata.version("quality-gate")`, fallback `0.0.0-dev`) instead
+  of the hardcoded stale `0.1.0`.
+
+### Added
+
+- `DependencySupplyChainScanner._VULNERABLE_RANGES`: Dec-2026 advisory ranges
+  for `langchain-text-splitters` (<1.1.2, CVE-2026-41481), `langgraph-cli`
+  (0.4.15-0.4.32, CVE-2026-115885), `open` (7.2.0-11.0.0, CVE-2026-119025),
+  `mcp-python-interpreter` (1.2.4-1.2.5, CVE-2026-155815), `cli-mcp-server`
+  (<=0.2.5, CVE-2026-155816/25871), `langgraph-checkpoint-postgres` (<3.1.3,
+  CVE-2026-115883), `mcp-atlassian` (<0.24.9, CVE-2026-152979/152952/145476),
+  `one-mcp` (<=1.0.13, CVE-2026-159135), `mcp-memory-service` (<12.6.0,
+  CVE-2026-157289), `mongodb-mcp-server` (3.0.0-3.5.999, CVE-2026-159017),
+  `future-agi` (<1.64.0, CVE-2026-160107), `emcp-tools` (<3.23.5) / `emcp-lite`
+  (<1.0.20) (CVE-2026-160407), `mcp-for-stata` (<=1.22.0, CVE-2026-159269), and
+  `ai-workflow-automation-ai-agent-hub` (<2.0.10, CVE-2026-159313). No blanket
+  `fastmcp` range is added: the honest fix is the consumer-side floor raise
+  (>=4.2.11); see the companion app's README §11 rows 1/28.
+- `RuntimeToolPEP._canonical_for_authorization()` + normalize-before-authorize:
+  `pre_tool_call()` strips surrounding whitespace/C0-DEL padding from argument
+  values strictly before URL/path/shell dispatch and high-risk-prefix matching;
+  `validate_path()` and `validate_shell_command()` apply the same canonicalization
+  at entry (CVE-2026-160407-class bypass where `" .env"` evaded prefix rules).
+
 ## [0.2.1] - 2026-12-25
 
 ### Added

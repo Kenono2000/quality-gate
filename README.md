@@ -78,7 +78,7 @@ actual_patch_sha256: "..."
 `quality_gate.ai_governance` maps controls to **NIST AI RMF / ISO/IEC 42001 / EU CRA / SOC-2 / HIPAA**; `AuditLogger` adds `EN-18286:2026` (EU AI Act) evidence export:
 - `contracts.py` — `VectorSearchProvider` protocol
 - `schemas.py` — strict `extra="forbid"` models
-- `rbac.py` — `sanitize_roles_for_query()` + parameterized RBAC SQL builder
+- `rbac.py` — `sanitize_roles_for_prefilter()` + parameterized RBAC SQL builder
 - `prompt_injection.py` — prompt-injection guard + PII redaction
 - `ast_policy.py` — zero dynamic execution scanner
 - `human_in_the_loop.py` — step/time/token budgets + approval gates
@@ -117,7 +117,7 @@ Each pass is a pure function over strings + chunk dicts — no LLM calls. The pi
 ## 9. Testing
 | Command | Result |
 |---|---|
-| `python -m pytest tests/ -q` | **152 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines; v0.2.0 added the 47-test SOC-2/HIPAA suite `tests/test_soc2_hipaa_controls.py`). |
+| `python -m pytest tests/ -q` | **159 passed** (file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py`; duplicate `test_cli_prove` removed and synthetic hunk-skip padding trimmed to `5,000` lines; v0.2.0 added the 47-test SOC-2/HIPAA suite `tests/test_soc2_hipaa_controls.py`; v0.2.1 added 4 immutable-ref supply-chain tests). |
 | `ruff check --select E,W,F,I,B,S quality_gate/ tests/` | Exit `0`. |
 | `quality-gate --staged --prove ...` | Writes a passing `QualityProofAttestation`. |
 ## 10. Status implemented vs planned
@@ -134,7 +134,7 @@ Each pass is a pure function over strings + chunk dicts — no LLM calls. The pi
 | How is a human approval protected? | HMAC signature + single-use nonce + TTL + args-hash pinning + no self-approval. |
 | What's the split with the RAG repo? | `quality-gate` is the shared policy/contract layer; the RAG repo imports and enforces it. |
 ## 12. Key numbers
-Exit codes `0/1/2` · SARIF 2.1.0 output · **152 tests pass** · policy pinned by SHA-256 `policy_hash`.
+Exit codes `0/1/2` · SARIF 2.1.0 output · **159 tests pass** · policy pinned by SHA-256 `policy_hash`.
 ## 13. Guardrail improvement backlog
 Additive proposals mapped to current modules (source untouched; not yet implemented):
 | Area | Current State | Proposed Improvement | Reference |
