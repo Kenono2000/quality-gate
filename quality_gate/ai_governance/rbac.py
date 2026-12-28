@@ -99,11 +99,15 @@ class RBACPreFilter:
         return self.sanitizer.is_empty(roles)
 
 
-def sanitize_roles_for_query(roles: Optional[List[str]]) -> List[str]:
-    """Convenience function mirroring the project-local helper.
+def sanitize_roles_for_prefilter(roles: Optional[List[str]]) -> List[str]:
+    """Identifier-shape role cleaning for RBAC pre-filter SQL parameters.
 
-    Delegates to :class:`RoleSanitizer` so downstream projects have one
-    canonical role-cleaning function.
+    Delegates to :class:`RoleSanitizer` (strip/lowercase, drop over-length and
+    non-identifier entries, order-preserving dedupe). Renamed from
+    ``sanitize_roles_for_query`` to resolve the export-name collision with
+    :func:`quality_gate.access_control.sanitize_roles_for_query` (the
+    allowlist-aware variant with different semantics); the top-level
+    ``quality_gate`` façade has always exported the access_control version.
     """
     return RoleSanitizer().sanitize(roles)
 

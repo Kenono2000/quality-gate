@@ -62,7 +62,7 @@ from quality_gate.ai_governance.rbac import (
     RBACPreFilter,
     RoleSanitizer,
     build_allowed_roles_sql,
-    sanitize_roles_for_query,
+    sanitize_roles_for_prefilter,
 )
 from quality_gate.ai_governance.rules import (
     RULE_REGISTRY,
@@ -142,7 +142,7 @@ __all__ = [
     "RBACPreFilter",
     "RoleSanitizer",
     "build_allowed_roles_sql",
-    "sanitize_roles_for_query",
+    "sanitize_roles_for_prefilter",
     # soc2_hipaa
     "SOC2_HIPAA_RULE_REGISTRY",
     "evaluate_soc2_hipaa_rule",

@@ -23,6 +23,17 @@ from quality_gate.guardrails import (
 )
 from quality_gate.standards_validator import validate_compose_security, validate_sql_security
 
+try:  # pragma: no cover - environment-dependent metadata lookup
+    from importlib.metadata import PackageNotFoundError
+    from importlib.metadata import version as _pkg_version
+
+    try:
+        _TOOL_VERSION = _pkg_version("quality-gate")
+    except PackageNotFoundError:  # source checkout without installed metadata
+        _TOOL_VERSION = "0.0.0-dev"
+except Exception:  # pragma: no cover
+    _TOOL_VERSION = "0.0.0-dev"
+
 
 class Severity(str, Enum):
     BLOCKING = "blocking"
@@ -102,7 +113,7 @@ class QualityReport:
                     "tool": {
                         "driver": {
                             "name": "quality-gate",
-                            "version": "0.1.0",
+                            "version": _TOOL_VERSION,
                             "rules": rules,
                         }
                     },

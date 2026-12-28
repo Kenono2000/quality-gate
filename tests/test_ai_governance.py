@@ -33,7 +33,7 @@ from quality_gate.ai_governance.prompt_injection import (
 )
 from quality_gate.ai_governance.rbac import (
     build_allowed_roles_sql,
-    sanitize_roles_for_query,
+    sanitize_roles_for_prefilter,
 )
 from quality_gate.ai_governance.rules import (
     evaluate_rule,
@@ -93,18 +93,18 @@ def test_rbac_pre_filter_empty_roles_short_circuits():
     assert params == []
 
 
-def test_sanitize_roles_for_query_rejects_unsafe_chars():
+def test_sanitize_roles_for_prefilter_rejects_unsafe_chars():
     with pytest.raises(ValueError, match="Unsafe characters"):
-        sanitize_roles_for_query(["engineer; DROP TABLE"])
+        sanitize_roles_for_prefilter(["engineer; DROP TABLE"])
 
 
-def test_sanitize_roles_for_query_deduplicates():
-    assert sanitize_roles_for_query(["Engineer", "engineer", "ANALYST"]) == ["engineer", "analyst"]
+def test_sanitize_roles_for_prefilter_deduplicates():
+    assert sanitize_roles_for_prefilter(["Engineer", "engineer", "ANALYST"]) == ["engineer", "analyst"]
 
 
-def test_sanitize_roles_for_query_none_returns_empty():
-    assert sanitize_roles_for_query(None) == []
-    assert sanitize_roles_for_query([]) == []
+def test_sanitize_roles_for_prefilter_none_returns_empty():
+    assert sanitize_roles_for_prefilter(None) == []
+    assert sanitize_roles_for_prefilter([]) == []
 
 
 # ---------------------------------------------------------------------------
