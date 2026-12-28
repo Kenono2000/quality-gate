@@ -3,7 +3,7 @@
 All notable changes to this project are documented in this file.
 Versions follow git tags (semantic-ish: major.minor.patch).
 
-## [Unreleased]
+## [0.2.2] - 2026-12-27
 
 ### Changed
 
