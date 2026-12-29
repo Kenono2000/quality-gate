@@ -14,6 +14,8 @@
 - [7. Maturity Scoring](#7-maturity-scoring)
 - [8. Reusable Agent Plugin](#8-reusable-agent-plugin)
 - [9. Interview Q and A](#9-interview-q-and-a)
+- [10. Appendix Acronyms and Full Names](#10-appendix-acronyms-and-full-names)
+- [Appendix Architecture Decision Record](#appendix-architecture-decision-record)
 ## 1. Why It Exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
 **Table 1.1 — Enforcement stages across commit time, CI, and the AI-agent runtime.**
@@ -195,3 +197,50 @@ The `python-standards` plugin packages the shared coding rules, templates, and a
 | RAG quality | Why use a deterministic answer-improvement pipeline before regenerating? | Five pure-Python passes (scrubbing plumbing leaks, demoting non-verbatim quotes, closing quotes, injecting `[Doc, Chunk]` citations, adding distress care notes) fix common defects at **zero LLM latency**; regeneration only runs when score stays below `0.90`. |
 | Maturity | How do you measure whether a repo is ready for autonomous agents? | `AutonomyMaturityEvaluator` scores 8 AMM pillars (`0–100`, `L1–L5`). **L3 (`36+ pts`)** is the minimum production-grade floor (`is_agent_ready = True`). |
 | Repo boundary | What is the split between `quality-gate` and `enterprise-rag-pgvector-rbac`? | `quality-gate` is the shared policy, guardrail, and contract layer; `enterprise-rag-pgvector-rbac` imports and enforces those rules at commit time, in CI, and at runtime. |
+## 10. Appendix Acronyms and Full Names
+**Table 10.1 — Acronyms and full names used in this README, grouped by category.**
+| Category | Acronym | Full Name |
+|---|---|---|
+| **AI and RAG** | AR | Answer Relevance |
+| **AI and RAG** | CR | Context Relevance |
+| **AI and RAG** | HITL | Human-in-the-Loop |
+| **AI and RAG** | LLM | Large Language Model |
+| **AI and RAG** | MCP | Model Context Protocol |
+| **AI and RAG** | RAG | Retrieval-Augmented Generation |
+| **Security and Auth** | CBAC | Capability-Based Access Control |
+| **Security and Auth** | CVE | Common Vulnerabilities and Exposures |
+| **Security and Auth** | HMAC | Hash-Based Message Authentication Code |
+| **Security and Auth** | OAuth | Open Authorization |
+| **Security and Auth** | PEP | Policy Enforcement Point |
+| **Security and Auth** | RBAC | Role-Based Access Control |
+| **Security and Auth** | SHA | Secure Hash Algorithm |
+| **Security and Auth** | SSRF | Server-Side Request Forgery |
+| **Security and Auth** | TTL | Time to Live |
+| **Compliance and Standards** | CRA | Cyber Resilience Act |
+| **Compliance and Standards** | EU | European Union |
+| **Compliance and Standards** | HIPAA | Health Insurance Portability and Accountability Act |
+| **Compliance and Standards** | ISO | International Organization for Standardization |
+| **Compliance and Standards** | NIST | National Institute of Standards and Technology |
+| **Compliance and Standards** | SOC | System and Organization Controls |
+| **Languages and Formats** | JS | JavaScript |
+| **Languages and Formats** | JSON | JavaScript Object Notation |
+| **Languages and Formats** | SARIF | Static Analysis Results Interchange Format |
+| **Languages and Formats** | SQL | Structured Query Language |
+| **Languages and Formats** | TS | TypeScript |
+| **Languages and Formats** | YAML | YAML Ain't Markup Language |
+| **DevOps and Tooling** | AMM | Autonomy Maturity Model |
+| **DevOps and Tooling** | AST | Abstract Syntax Tree |
+| **DevOps and Tooling** | CI | Continuous Integration |
+| **DevOps and Tooling** | DAG | Directed Acyclic Graph |
+| **DevOps and Tooling** | PR | Pull Request |
+| **DevOps and Tooling** | VCS | Version Control System |
+## Appendix Architecture Decision Record
+An **ADR (Architecture Decision Record)** is a short, version-controlled note that captures *one* significant architectural decision, the context behind it, and its trade-offs. Unlike mutable wikis, ADRs are immutable once accepted — new decisions supersede old ones so teams always know **why** a system is built the way it is.
+**Table A.1 — Standard ADR sections illustrated with an example from `quality-gate`.**
+| Section | Purpose | Example (`ADR-001`) |
+|---|---|---|
+| **Title** | Short ID + action-oriented name | `ADR-001: Run deterministic post-processing before LLM regeneration` |
+| **Status** | Lifecycle state (`Proposed`, `Accepted`, `Deprecated`, `Superseded`) | `Accepted (2026-12)` |
+| **Context** | Problem, constraints, and forces driving the decision | RAG answers frequently leaked retrieval narration, wrapped paraphrases in quotes, or missed `[Doc, Chunk]` citations. Re-running the LLM on every defect added latency and cost. |
+| **Decision** | The specific choice made | Run 5 pure-Python passes (`answer_improver.py`) after output governance; trigger `regeneration_prompt()` only when the post-pass score remains below `0.90`. |
+| **Consequences** | Positive outcomes, trade-offs, and follow-up risks | **Pros:** Zero added LLM latency for common defects; deterministic and unit-testable. **Cons:** Complex factual or semantic errors still require regeneration or upstream retrieval tuning. |
