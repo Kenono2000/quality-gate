@@ -2,23 +2,27 @@
 **One-liner:** A policy-as-code toolkit that enforces security and quality guardrails at **pre-commit, in CI, and inside the AI-agent runtime**.
 > Companion app: [`enterprise-rag-pgvector-rbac`](../enterprise-rag-pgvector-rbac/README.md) consumes these contracts, AST policy, and governance pipeline.
 ## Table of Contents
-- [1. Why it exists](#1-why-it-exists)
-- [2. Quick start](#2-quick-start)
-- [3. What it checks](#3-what-it-checks)
-- [4. How standards are validated from changed code](#4-how-standards-are-validated-from-changed-code)
-- [5. AI agent runtime guardrails](#5-ai-agent-runtime-guardrails)
-- [6. Deterministic RAG answer score improvement pipeline](#6-deterministic-rag-answer-score-improvement-pipeline)
-- [7. Maturity scoring](#7-maturity-scoring)
-- [8. Reusable agent plugin](#8-reusable-agent-plugin)
+- [1. Why It Exists](#1-why-it-exists)
+- [2. Quick Start](#2-quick-start)
+- [3. What It Checks](#3-what-it-checks)
+- [4. How Standards Are Validated From Changed Code](#4-how-standards-are-validated-from-changed-code)
+- [5. AI Agent Runtime Guardrails](#5-ai-agent-runtime-guardrails)
+- [6. RAG Answer Scoring and Improvement Pipeline](#6-rag-answer-scoring-and-improvement-pipeline)
+  - [6.1 Deterministic Improvement Passes](#61-deterministic-improvement-passes)
+  - [6.2 Manual RAG Quality Testing Exercise](#62-manual-rag-quality-testing-exercise)
+  - [6.3 RAGTriadEvaluator Score Formulas](#63-ragtriadevaluator-score-formulas)
+- [7. Maturity Scoring](#7-maturity-scoring)
+- [8. Reusable Agent Plugin](#8-reusable-agent-plugin)
 - [9. Interview Q and A](#9-interview-q-and-a)
-## 1. Why it exists
+## 1. Why It Exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
+**Table 1.1 — Enforcement stages across commit time, CI, and the AI-agent runtime.**
 | Stage | Enforcement | Focus |
 |---|---|---|
 | Commit time | Pre-commit hook | Fast, diff-only checks |
 | CI | GitHub Actions + SARIF | Blocks PRs with findings |
 | Agent runtime | `RuntimeToolPEP` | Validates AI-agent actions and tools before execution |
-## 2. Quick start
+## 2. Quick Start
 ```bash
 pip install "quality-gate[python] @ git+https://github.com/Kenono2000/quality-gate.git@v0.2.0"
 quality-gate --staged --prove .pytest_cache/quality_proof.json   # pre-commit + proof
@@ -27,7 +31,8 @@ quality-gate --stdin --stdin-path app/auth.py                    # validate an a
 quality-gate --maturity .                                        # score repo across 8 AMM pillars
 ```
 **Exit codes:** `0` pass · `1` blocking findings · `2` config/policy error.
-## 3. What it checks
+## 3. What It Checks
+**Table 3.1 — Built-in static analysis, security hygiene, and supply-chain checks.**
 | Check | Scope |
 |---|---|
 | AST static analysis | Blocks `eval`, `exec`, `pickle`, unsafe `yaml.load`, and alias-import bypasses. |
@@ -39,7 +44,7 @@ quality-gate --maturity .                                        # score repo ac
 | Multi-language static analysis | Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety on matching files. |
 
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
-## 4. How standards are validated from changed code
+## 4. How Standards Are Validated From Changed Code
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart LR
@@ -57,7 +62,8 @@ webhook_urls: [https://hooks.example.com]
 expected_patch_sha256: "..."
 actual_patch_sha256: "..."
 ```
-## 5. AI agent runtime guardrails
+## 5. AI Agent Runtime Guardrails
+**Table 5.1 — Pre-execution and runtime enforcement controls for AI agents.**
 | Control | What it does |
 |---|---|
 | `RuntimeToolPEP` | Pre-tool-call enforcement: SSRF/egress allowlist, workspace path jail, shell/MCP/OAuth/CSRF checks, output sanitization. |
@@ -68,7 +74,7 @@ actual_patch_sha256: "..."
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
-## 6. Deterministic RAG answer score improvement pipeline
+## 6. RAG Answer Scoring and Improvement Pipeline
 The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py` — a zero-LLM post-processing pipeline that uses `quality_gate.rag_guardrails` (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) to fix common answer defects and raise governance scores deterministically before falling back to regeneration.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
@@ -83,7 +89,9 @@ flowchart LR
     style F fill:#0f1623,stroke:#10b981,color:#e2e8f0
     style G fill:#0f1623,stroke:#f59e0b,color:#e2e8f0
 ```
+### 6.1 Deterministic Improvement Passes
 Each pass is a pure function over strings and chunk dicts (no LLM calls), executed in order:
+**Table 6.1 — Five deterministic post-processing passes and the defects they fix.**
 | Order | Pass | What it does | Defect fixed |
 |---|---|---|---|
 | 1 | **Plumbing-language scrub** | Removes retrieval narration (e.g. `"the context shows…"`, `"according to the authorized context…"`). | Leaked internal retrieval metadata |
@@ -92,6 +100,7 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 | 4 | **Citation injection** | Appends `[Doc: <Title>, Chunk N]` to verbatim quotes and 8+ word sliding-window matches. | Missing mandatory inline citations |
 | 5 | **Care-note routing** | Inserts an emotional-distress care note (trusted friend / pastor / counselor) before the closing sentence. | Unanswered distress disclosure |
 
+**Table 6.2 — Improvement pipeline return object, fallback, and router wiring.**
 | Detail | Summary |
 |---|---|
 | **Return object** | `ImproveResult` reports `score_before`, `score_after`, `changes`, `needs_regeneration`, and per-pass counts (citations added, quotes demoted, plumbing leaks scrubbed, care notes appended). |
@@ -99,8 +108,39 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 | **Router wiring** | All four endpoints (`/query` and `/query/stream` in `app/api/rag.py` and `app/main.py`) call `_apply_answer_improvement()` after output governance and pass `gate_blocked` so blocked refusals pass through untouched. |
 | **Example** | A paraphrased quote of Philippians 4:11 is demoted to plain text, a verbatim match gets `[Doc: Philippians, Chunk 0]`, and a distressed query (`"i feel very worthless"`) receives the care note — with zero added model latency. |
 
-## 7. Maturity scoring
+### 6.2 Manual RAG Quality Testing Exercise
+A repeatable, **one-layer-at-a-time** loop for progressively measuring and improving RAG accuracy before automating fixes as guardrails.
+**Table 6.3 — Five-step manual RAG quality testing loop.**
+| Step | Action | What to capture |
+|---|---|---|
+| 1. **Build a golden test set** | Assemble **20–50 representative queries** covering direct factual lookups, multi-chunk synthesis, exact-quote/paraphrase traps, out-of-scope refusals, RBAC edge cases, and sensitive/distress prompts. | Expected source doc/chunk, required facts, and forbidden content (hallucinations, plumbing text, wrong citations). |
+| 2. **Score each response** | Run the full set and grade every output (`0–1` or pass/fail) on **Context Relevance**, **Faithfulness**, **Answer Relevance**, and **Hygiene and Safety** (citations, no plumbing leaks, proper refusals/care notes). | Baseline score per query and failure category. |
+| 3. **Diagnose upstream first** | Fix errors in pipeline order: (a) missing/truncated corpus → ingestion/chunking; (b) wrong top-*k* chunks → hybrid search/`top_k`/reranking; (c) right chunks, poor answer → prompt/temperature; (d) recurring mechanical defects → deterministic post-processing (e.g. `answer_improver.py`); (e) still `< 0.90` → targeted regeneration prompt. | Root-cause layer for each defect. |
+| 4. **Change once and re-run** | Apply **one** targeted change and re-run the *entire* golden set (not just the failing query) to catch regressions. | `Iteration \| Change Made \| Context Rel. \| Faithfulness \| Answer Rel. \| Regressions` log. |
+| 5. **Promote to regression checks** | Turn every confirmed failure into a permanent golden-set case and, when deterministic, a unit test or guardrail rule. | Automated baseline protecting future model, prompt, or chunking changes. |
+
+**Table 6.4 — Manual RAG quality rubric metrics and primary fix layers.**
+| Rubric metric | Question to ask | Primary fix layer |
+|---|---|---|
+| **Context Relevance** | Were the right chunks retrieved in top *k*? | Chunking, embeddings, hybrid weights, metadata filters |
+| **Faithfulness** | Is every claim and quote supported by retrieved chunks? | System prompt, temperature, quote-demotion guard |
+| **Answer Relevance** | Does the response directly answer the user's question? | Prompt instructions, reranking, synthesis |
+| **Hygiene and Safety** | Valid `[Doc, Chunk]` citations, no plumbing leaks, safe refusals? | Deterministic post-processing and output guardrails |
+
+### 6.3 RAGTriadEvaluator Score Formulas
+How `RAGTriadEvaluator` (`quality_gate/rag_guardrails.py`) calculates each score (`0.0–1.0`):
+**Table 6.5 — Scoring formulas and rules for each RAG Triad metric.**
+| Score | Formula | Key rules |
+|---|---|---|
+| **Context Relevance (CR)** | `0.70 × term_coverage + 0.30 × avg_similarity` | `term_coverage` = fraction of question keywords found in retrieved chunks; `avg_similarity` defaults to `0.80` if absent. |
+| **Faithfulness** | `0.40 × citation_factor + 0.60 × sentence_support` | Valid `[Doc: <Title>, Chunk <Index>]` citations ÷ total citations (`0.30` if missing); sentence is supported if `≥ 40%` of its keywords appear in context; graceful refusal with no context scores `1.0`. |
+| **Answer Relevance (AR)** | `0.80 × term_overlap + 0.20 × length_penalty` | Fraction of question keywords in the answer; `length_penalty` drops from `1.0` to `0.5` if answer is `< 15` chars (unless it is a refusal). |
+| **Shield (Attribution − Endorsement)** | `clamp(attribution_score − endorsement_score, 0, 1)` | `attribution_score` = fraction of factual sentences cited; `endorsement_score` = `min(1.0, 0.25 × overclaim_matches)` (e.g. *guaranteed*, *will definitely*, *proven*). |
+
+**Composite score & thresholds:** `composite = (1.0 × CR + 1.5 × Faithfulness + 1.0 × AR + 1.0 × Shield) / 4.5` — **`PASS`** if `composite ≥ 0.70` and `faithfulness ≥ 0.70`; **`WARNING`** if both `≥ 0.45`; **`FAIL`** otherwise (or `shield < 0.30` in strict mode).
+## 7. Maturity Scoring
 `AutonomyMaturityEvaluator` (`quality_gate/maturity.py`) audits any repository against the **Factory.ai Autonomy Maturity Model (AMM)** and returns a `FactoryReadinessReport` with a capped score (`0–100`), level (`L1–L5`), `is_agent_ready` flag, per-pillar breakdown, boolean signals, and next-level recommendations. Run it with `quality-gate --maturity .`.
+**Table 7.1 — Autonomy Maturity Model pillars, maximum points, and audited signals.**
 | Pillar | Max pts | Signals checked |
 |---|---|---|
 | **Style & validation** | 12 | Linter config (`ruff`/`flake8`/`pytest.ini`, 4), type checker (`mypy`/`pyright`, 4), formatter (`ruff format`/`black`/`isort`/`prettier`, 4) |
@@ -112,6 +152,7 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 | **Observability** | 14 | Structured logging (6), tracing (`traceparent`/`trace_id`/`opentelemetry`, 8) |
 | **Security & governance** | 24 | Secret scanning (6), STRIDE threat model (6), `guardrails.py` (6), `SECURITY.md` / Dependabot / CodeQL (6) |
 
+**Table 7.2 — Autonomy Maturity Model levels, score ranges, and readiness status.**
 | Level | Score | Status |
 |---|---|---|
 | **L1 — Functional** | `0–18` | Below agent-ready floor |
@@ -119,8 +160,9 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 | **L3 — Standardized** | `36–59` | **Minimum production-grade floor** (`is_agent_ready = True`) |
 | **L4 — Optimized** | `60–99` | Agent-ready; add parallelization and sub-minute feedback |
 | **L5 — Software Factory** | `100` | Autonomous (multi-day agents and automatic DAG decomposition) |
-## 8. Reusable agent plugin
+## 8. Reusable Agent Plugin
 The `python-standards` plugin packages the shared coding rules, templates, and automated editor hooks used with `quality-gate`. Consumer repositories register it via `.agents/plugins.json`.
+**Table 8.1 — Components of the `python-standards` reusable agent plugin.**
 | Component | Path | Purpose |
 |---|---|---|
 | **Manifest** | `plugin.json` | Declares plugin metadata (`name: "python-standards"`). |
@@ -129,6 +171,7 @@ The `python-standards` plugin packages the shared coding rules, templates, and a
 | **Automated hooks** | `hooks.json` | Runs `PostToolUse` checks on `write_file` / `edit_file`: Ruff (`E,W,F,I,B,S`) repo-wide, plus `pytest tests/test_api_auth_template.py -q` whenever `api/auth_deps.py`, `api/main.py`, `api/routers/items.py`, or `tests/test_api_auth_template.py` is edited. |
 | **Registration** | `.agents/plugins.json` | Enables the plugin in any consuming repository. |
 ## 9. Interview Q and A
+**Table 9.1 — Frequently asked policy, runtime guardrail, and maturity scoring questions.**
 | Topic | Question | Answer |
 |---|---|---|
 | Performance | How is pre-commit fast enough to run on every commit? | **Diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode stays available for CI. |
