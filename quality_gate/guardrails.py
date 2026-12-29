@@ -940,6 +940,7 @@ class RuntimeToolPEP:
         allowed_hosts: Sequence[str] | None = None,
         redirect_chain: Sequence[str] | None = None,
         deny_unallowlisted_egress: bool = False,
+        allow_allowlisted_internal: bool = False,
     ) -> GuardrailResult:
         """Validate URL and every redirect target against SSRF and unsafe schemes."""
         targets = [url, *(redirect_chain or ())]
@@ -966,7 +967,16 @@ class RuntimeToolPEP:
             if not host:
                 violations.append("Blocked URL missing hostname.")
                 continue
-            if host in cls._METADATA_HOSTS or host == "localhost" or host.endswith((".local", ".internal")):
+            is_exact_allowlisted_internal = (
+                allow_allowlisted_internal
+                and host in norm_allowed
+                and host.endswith((".local", ".internal"))
+            )
+            if (
+                host in cls._METADATA_HOSTS
+                or host == "localhost"
+                or (host.endswith((".local", ".internal")) and not is_exact_allowlisted_internal)
+            ):
                 violations.append(f"Blocked internal/metadata SSRF host '{host}'.")
                 continue
             ip_obj = cls._parse_obfuscated_ip(host)
@@ -1134,12 +1144,22 @@ class RuntimeToolPEP:
         is_loopback = iss_host in {"localhost", "127.0.0.1", "::1"}
         if iss_parsed.scheme != "https" and not (iss_parsed.scheme == "http" and is_loopback):
             violations.append(f"OAuth issuer must use HTTPS (got '{issuer}').")
+        norm_allow = (
+            {item.strip().rstrip("/") for item in allowed_issuers if item and item.strip()}
+            if allowed_issuers is not None
+            else None
+        )
+        issuer_allowlisted = norm_allow is not None and norm_issuer in norm_allow
         if not is_loopback:
-            violations.extend(cls.validate_url(norm_issuer).violations)
-        if allowed_issuers is not None:
-            norm_allow = {item.strip().rstrip("/") for item in allowed_issuers if item and item.strip()}
-            if norm_issuer not in norm_allow:
-                violations.append(f"Untrusted OAuth issuer '{norm_issuer}' (CVE-2026-115563).")
+            violations.extend(
+                cls.validate_url(
+                    norm_issuer,
+                    allowed_hosts=(iss_host,) if issuer_allowlisted and iss_host else None,
+                    allow_allowlisted_internal=issuer_allowlisted,
+                ).violations
+            )
+        if norm_allow is not None and not issuer_allowlisted:
+            violations.append(f"Untrusted OAuth issuer '{norm_issuer}' (CVE-2026-115563).")
         expected_origin = f"{iss_parsed.scheme.lower()}://{iss_parsed.netloc.lower()}"
         for label, endpoint in (("authorization_endpoint", authorization_endpoint), ("token_endpoint", token_endpoint)):
             if not endpoint:
@@ -1148,7 +1168,13 @@ class RuntimeToolPEP:
             ep_parsed = urlsplit(ep_str)
             ep_origin = f"{ep_parsed.scheme.lower()}://{ep_parsed.netloc.lower()}"
             if not is_loopback:
-                violations.extend(cls.validate_url(ep_str).violations)
+                violations.extend(
+                    cls.validate_url(
+                        ep_str,
+                        allowed_hosts=(iss_host,) if issuer_allowlisted and iss_host else None,
+                        allow_allowlisted_internal=issuer_allowlisted,
+                    ).violations
+                )
             if ep_origin != expected_origin:
                 violations.append(
                     f"Cross-origin OAuth {label} '{ep_str}' mismatches issuer origin '{expected_origin}' (CVE-2026-115563)."
@@ -1257,8 +1283,16 @@ class RuntimeToolPEP:
             ep = str(raw_ep or "").strip()
             if not ep:
                 continue
-            violations.extend(cls.validate_url(ep, allowed_hosts=None).violations)
-            if not is_admin and (not norm_eps or ep.rstrip("/") not in norm_eps):
+            ep_allowlisted = ep.rstrip("/") in norm_eps
+            ep_host = (urlsplit(ep).hostname or "").strip().strip("[]").lower()
+            violations.extend(
+                cls.validate_url(
+                    ep,
+                    allowed_hosts=(ep_host,) if ep_allowlisted and ep_host else None,
+                    allow_allowlisted_internal=ep_allowlisted,
+                ).violations
+            )
+            if not is_admin and (not norm_eps or not ep_allowlisted):
                 violations.append(
                     f"Blocked unallowlisted delegated MCP endpoint '{ep}' for non-admin caller (CVE-2026-150496)."
                 )
