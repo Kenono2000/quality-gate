@@ -256,12 +256,23 @@ def _check_universal(
         return findings, suppressions
 
     if hunks:
-        line_numbers = [line_no for line_no in range(1, len(lines) + 1) if line_in_hunks(line_no)]
-        if not line_numbers:
+        seen_lines: set[int] = set()
+        hunk_lines: List[int] = []
+        max_line = len(lines)
+        for start, end in hunks:
+            lo = max(1, start)
+            hi = min(max_line, end)
+            for line_no in range(lo, hi + 1):
+                if line_no not in seen_lines:
+                    seen_lines.add(line_no)
+                    hunk_lines.append(line_no)
+        if not hunk_lines:
             print(f"[quality-gate] rule=SECRET event=skipped path={path} -> no changed lines.", file=sys.stderr)
             return findings, suppressions
+        hunk_lines.sort()
+        line_numbers: List[int] | range = hunk_lines
     else:
-        line_numbers = list(range(1, len(lines) + 1))
+        line_numbers = range(1, len(lines) + 1)
 
     for line_no in line_numbers:
         line = lines[line_no - 1]
