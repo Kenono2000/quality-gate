@@ -122,8 +122,7 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 |---|---|
 | **Return object** | `ImproveResult` reports `score_before`, `score_after`, `changes`, `needs_regeneration`, and per-pass counts (citations added, quotes demoted, plumbing leaks scrubbed, care notes appended). |
 | **Regeneration fallback** | If the score remains below `0.90` (default), `improve_answer_to_threshold()` flags `needs_regeneration` and `regeneration_prompt()` lists the exact defects (non-verbatim quotes, missing citations, canonical text) for a targeted retry. |
-| **Router wiring** | All four endpoints (`/query` and `/query/stream` in `app/api/rag.py` and `app/main.py`) call `_apply_answer_improvement()` after output governance and pass `gate_blocked` so blocked refusals pass through untouched. |
-| **Example** | A paraphrased quote of Philippians 4:11 is demoted to plain text, a verbatim match gets `[Doc: Philippians, Chunk 0]`, and a distressed query (`"i feel very worthless"`) receives the care note — with zero added model latency. |
+| **Companion wiring** | Endpoint wiring (`app/api/rag.py`, `app/main.py`) and concrete examples live in [`enterprise-rag-pgvector-rbac/README.md`](../enterprise-rag-pgvector-rbac/README.md#6-subsystems). |
 
 ### 6.2 Manual RAG Quality Testing Exercise
 A repeatable, **one-layer-at-a-time** loop for progressively measuring and improving RAG accuracy before automating fixes as guardrails.
@@ -202,39 +201,23 @@ The `python-standards` plugin packages the shared coding rules, templates, and a
 | Maturity | How do you measure whether a repo is ready for autonomous agents? | `AutonomyMaturityEvaluator` scores 8 AMM pillars (`0–100`, `L1–L5`). **L3 (`36+ pts`)** is the minimum production-grade floor (`is_agent_ready = True`). |
 | Repo boundary | What is the split between `quality-gate` and `enterprise-rag-pgvector-rbac`? | `quality-gate` is the shared policy, guardrail, and contract layer; `enterprise-rag-pgvector-rbac` imports and enforces those rules at commit time, in CI, and at runtime. |
 ## 10. Appendix Acronyms and Full Names
+Shared platform acronyms live in [`enterprise-rag-pgvector-rbac/README.md`](../enterprise-rag-pgvector-rbac/README.md#11-appendix-acronyms-and-full-names). Repo-specific acronyms only:
 **Table 10.1 — Acronyms and full names used in this README, grouped by category.**
 | Category | Acronym | Full Name |
 |---|---|---|
 | **AI and RAG** | AR | Answer Relevance |
 | **AI and RAG** | CR | Context Relevance |
-| **AI and RAG** | HITL | Human-in-the-Loop |
-| **AI and RAG** | LLM | Large Language Model |
-| **AI and RAG** | MCP | Model Context Protocol |
-| **AI and RAG** | RAG | Retrieval-Augmented Generation |
 | **Security and Auth** | CBAC | Capability-Based Access Control |
 | **Security and Auth** | CVE | Common Vulnerabilities and Exposures |
-| **Security and Auth** | HMAC | Hash-Based Message Authentication Code |
 | **Security and Auth** | OAuth | Open Authorization |
-| **Security and Auth** | PEP | Policy Enforcement Point |
-| **Security and Auth** | RBAC | Role-Based Access Control |
-| **Security and Auth** | SHA | Secure Hash Algorithm |
 | **Security and Auth** | SSRF | Server-Side Request Forgery |
 | **Security and Auth** | TTL | Time to Live |
 | **Compliance and Standards** | CRA | Cyber Resilience Act |
 | **Compliance and Standards** | EU | European Union |
-| **Compliance and Standards** | HIPAA | Health Insurance Portability and Accountability Act |
 | **Compliance and Standards** | ISO | International Organization for Standardization |
-| **Compliance and Standards** | NIST | National Institute of Standards and Technology |
-| **Compliance and Standards** | SOC | System and Organization Controls |
 | **Languages and Formats** | JS | JavaScript |
-| **Languages and Formats** | JSON | JavaScript Object Notation |
 | **Languages and Formats** | SARIF | Static Analysis Results Interchange Format |
-| **Languages and Formats** | SQL | Structured Query Language |
 | **Languages and Formats** | TS | TypeScript |
 | **Languages and Formats** | YAML | YAML Ain't Markup Language |
-| **DevOps and Tooling** | AMM | Autonomy Maturity Model |
-| **DevOps and Tooling** | AST | Abstract Syntax Tree |
-| **DevOps and Tooling** | CI | Continuous Integration |
 | **DevOps and Tooling** | DAG | Directed Acyclic Graph |
-| **DevOps and Tooling** | PR | Pull Request |
 | **DevOps and Tooling** | VCS | Version Control System |
