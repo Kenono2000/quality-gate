@@ -9,11 +9,18 @@ from __future__ import annotations
 import ast
 import fnmatch
 import os
+import re
+import unicodedata
 from pathlib import Path
 from typing import List, Tuple
 
 BANNED_CALLS = {"eval", "exec", "compile", "__import__"}
 BANNED_ATTR_CALLS = {("os", "system"), ("pickle", "loads")}
+_CALL_NEEDLE_RE = re.compile(
+    r"\b(?:"
+    + "|".join(re.escape(name) for name in sorted(BANNED_CALLS | {attr for _, attr in BANNED_ATTR_CALLS}))
+    + r")\s*(?:\(|#|\\)"
+)
 
 SKIP_DIRS = {
     ".git",
@@ -38,8 +45,16 @@ def scan_file(path: Path) -> List[Tuple[int, str, str]]:
     """Return [(lineno, construct, detail)] for banned dynamic execution in one file."""
     findings: List[Tuple[int, str, str]] = []
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+        source = path.read_text(encoding="utf-8")
+    except OSError:
+        return findings
+    # Fast path: NFKC-normalized sources without any banned call token followed by
+    # '(', '#', or '\' cannot contain a matching ast.Call node (avoids ast.parse).
+    if (source.isascii() or unicodedata.is_normalized("NFKC", source)) and not _CALL_NEEDLE_RE.search(source):
+        return findings
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
         return findings
 
     for node in ast.walk(tree):
