@@ -15,7 +15,6 @@
 - [8. Reusable Agent Plugin](#8-reusable-agent-plugin)
 - [9. Interview Q and A](#9-interview-q-and-a)
 - [10. Appendix Acronyms and Full Names](#10-appendix-acronyms-and-full-names)
-- [Appendix Architecture Decision Record](#appendix-architecture-decision-record)
 ## 1. Why It Exists
 Security rules shouldn't live in someone's head or only in a wiki. `quality-gate` makes them **executable and unskippable** at three points:
 **Table 1.1 — Enforcement stages across commit time, CI, and the AI-agent runtime.**
@@ -76,6 +75,7 @@ actual_patch_sha256: "..."
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
+
 **Table 5.2 — Additive guardrail improvement backlog (Dec 29, 2026; source untouched; restores and extends backlog items condensed during `c11219a`).**
 | # | Proposal | Current module gap | Additive change | Source |
 |---|---|---|---|---|
@@ -238,13 +238,3 @@ The `python-standards` plugin packages the shared coding rules, templates, and a
 | **DevOps and Tooling** | DAG | Directed Acyclic Graph |
 | **DevOps and Tooling** | PR | Pull Request |
 | **DevOps and Tooling** | VCS | Version Control System |
-## Appendix Architecture Decision Record
-An **ADR (Architecture Decision Record)** is a short, version-controlled note that captures *one* significant architectural decision, the context behind it, and its trade-offs. Unlike mutable wikis, ADRs are immutable once accepted — new decisions supersede old ones so teams always know **why** a system is built the way it is.
-**Table A.1 — Standard ADR sections illustrated with an example from `quality-gate`.**
-| Section | Purpose | Example (`ADR-001`) |
-|---|---|---|
-| **Title** | Short ID + action-oriented name | `ADR-001: Run deterministic post-processing before LLM regeneration` |
-| **Status** | Lifecycle state (`Proposed`, `Accepted`, `Deprecated`, `Superseded`) | `Accepted (2026-12)` |
-| **Context** | Problem, constraints, and forces driving the decision | RAG answers frequently leaked retrieval narration, wrapped paraphrases in quotes, or missed `[Doc, Chunk]` citations. Re-running the LLM on every defect added latency and cost. |
-| **Decision** | The specific choice made | Run 5 pure-Python passes (`answer_improver.py`) after output governance; trigger `regeneration_prompt()` only when the post-pass score remains below `0.90`. |
-| **Consequences** | Positive outcomes, trade-offs, and follow-up risks | **Pros:** Zero added LLM latency for common defects; deterministic and unit-testable. **Cons:** Complex factual or semantic errors still require regeneration or upstream retrieval tuning. |
