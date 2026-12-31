@@ -394,35 +394,35 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     results: list[dict[str, Any]] = []
-    with httpx.Client() as client:
-        with ThreadPoolExecutor(max_workers=min(len(entries), 8)) as executor:
-            futures = {
-                executor.submit(
-                    rag_answer,
-                    client=client,
-                    base_url=args.base_url,
-                    entry=entry,
-                    id_token=args.id_token,
-                    require_google=args.require_google,
-                    mode=args.mode,
-                    thinking_budget=args.thinking_budget,
-                    timeout=args.timeout,
-                ): entry.question
-                for entry in entries
-            }
-            for future in as_completed(futures):
-                result = future.result()
-                results.append(result)
-                question = futures[future]
-                status = result["status"]
-                hits = result.get("keyword_hits", [])
-                logger.info(
-                    "q=%r status=%s hits=%s latency=%sms",
-                    question,
-                    status,
-                    hits,
-                    result["elapsed_ms"],
-                )
+    with ThreadPoolExecutor(max_workers=min(len(entries), 8)) as executor:
+        futures = {}
+        for entry in entries:
+            per_client = httpx.Client()
+            futures[executor.submit(
+                rag_answer,
+                client=per_client,
+                base_url=args.base_url,
+                entry=entry,
+                id_token=args.id_token,
+                require_google=args.require_google,
+                mode=args.mode,
+                thinking_budget=args.thinking_budget,
+                timeout=args.timeout,
+            )] = entry.question
+
+        for future in as_completed(futures):
+            result = future.result()
+            results.append(result)
+            question = futures[future]
+            status = result["status"]
+            hits = result.get("keyword_hits", [])
+            logger.info(
+                "q=%r status=%s hits=%s latency=%sms",
+                question,
+                status,
+                hits,
+                result["elapsed_ms"],
+            )
 
     summary = summarize(results)
     logger.info("Golden-set summary: %s", summary)
