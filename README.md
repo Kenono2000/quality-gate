@@ -44,6 +44,7 @@ quality-gate --maturity .                                        # score repo ac
 | Immutable-ref detector (v0.2.1) | Blocks `git+…@main`-style moving branch refs, ref-less VCS URLs, and lockfile `branch = "…"` stanzas; requires a 40-hex commit SHA or release tag. |
 | Scope guard | Blocks edits outside an allowed path prefix. |
 | Multi-language static analysis | Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety on matching files. |
+| Standards & skill scanners (`gate/`) | `gate/standards_validator.py` (SQL idempotency/security, Compose, Markdown hygiene) and `gate/skill_scanner.py` (`SKILL.md` auto-exec, registry, EtherHiding checks). Package renamed `quality_gate/` → `gate/` in `db0eec2`. |
 
 **Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
 ## 4. How Standards Are Validated From Changed Code
@@ -77,6 +78,7 @@ actual_patch_sha256: "..."
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
+| Proposed Dec 31 2026 additions | `DependencySupplyChainScanner`: add `mcp-shell <0.6.0` (`CVE-2026-55581`) and MCP schema-codegen validation (`CVE-2026-133995`); `SkillManifestScanner`: flag unallowlisted `git remote add` / `git push --all --tags` (Unit 42 `/index.md`); `RuntimeToolPEP`: add reasoning/timeout caps for LLM-judge guardrails (`arXiv:2606.14517`) and post-rollback carrier sweep (`arXiv:2612.31782`); `AuditLogger`: cross-reference `IEEE Std 2863-2026` and Five Eyes harness guidance. |
 
 Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md).
 ## 6. Subsystems
