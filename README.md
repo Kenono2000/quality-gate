@@ -78,7 +78,7 @@ actual_patch_sha256: "..."
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
 
-Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/docs/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/docs/MASTER_BACKLOG.md).
+Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md).
 ## 6. Subsystems
 The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py` — a zero-LLM post-processing pipeline that uses `quality_gate.rag_guardrails` (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) to fix common answer defects and raise governance scores deterministically before falling back to regeneration.
 ```mermaid
