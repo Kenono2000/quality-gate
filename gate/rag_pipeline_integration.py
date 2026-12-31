@@ -4,13 +4,10 @@ This module shows how to integrate the quality-gate RAG guardrails into your
 RAG pipeline (the service handling POST /api/v1/query).
 
 Usage in your FastAPI/Flask app:
-    from gate.rag_pipeline_integration import RAGPipelineGuardrails
+    from gate.rag_pipeline_integration import RAGPipelineGuardrails, load_policy
 
-    guardrails = RAGPipelineGuardrails(
-        forbidden_terms=load_forbidden_terms(),  # from golden_set.jsonl
-        plumbing_phrases=PLUMBING_PHRASES,
-        care_notes=CARE_NOTES,
-    )
+    policy = load_policy("gate/rag_policy.json")
+    guardrails = RAGPipelineGuardrails.from_policy(policy)
 
     @app.post("/api/v1/query")
     async def query_endpoint(request: QueryRequest):
@@ -43,9 +40,11 @@ Usage in your FastAPI/Flask app:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, List, Optional
 
 from gate.rag_guardrails import (
@@ -53,6 +52,16 @@ from gate.rag_guardrails import (
     GroundingGuardrail,
     extract_keywords,
 )
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Policy Loading
+# ──────────────────────────────────────────────────────────────────────────────
+
+def load_policy(policy_path: str | Path) -> dict:
+    """Load RAG guardrail policy from JSON file."""
+    with Path(policy_path).open("r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -109,6 +118,23 @@ class RAGPipelineGuardrails:
     plumbing_phrases: List[str] = field(default_factory=lambda: PLUMBING_PHRASES)
     care_notes: dict = field(default_factory=lambda: CARE_NOTES)
     oos_patterns: List[str] = field(default_factory=lambda: OUT_OF_SCOPE_PATTERNS)
+    grounding_gate_config: dict = field(default_factory=dict)
+
+    @classmethod
+    def from_policy(cls, policy: dict) -> "RAGPipelineGuardrails":
+        """Create guardrails from loaded policy dict."""
+        return cls(
+            forbidden_terms=policy.get("forbidden_terms", []),
+            plumbing_phrases=policy.get("plumbing_phrases", PLUMBING_PHRASES),
+            care_notes=policy.get("care_notes", CARE_NOTES),
+            oos_patterns=policy.get("out_of_scope_patterns", OUT_OF_SCOPE_PATTERNS),
+            grounding_gate_config=policy.get("grounding_gate", {}),
+        )
+
+    @classmethod
+    def from_file(cls, policy_path: str | Path) -> "RAGPipelineGuardrails":
+        """Load guardrails directly from policy file."""
+        return cls.from_policy(load_policy(policy_path))
 
     def __post_init__(self):
         # Compile regex patterns
