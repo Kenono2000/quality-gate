@@ -35,93 +35,88 @@ The file `golden_test_set.json` contains **40 queries** across all 6 categories:
 
 Each line is a JSON object with: `query`, `category`, `expected_source`, `expected_chunk`, `required_facts`, `forbidden`, `acceptable_refusals`, `rbac_role`, `sensitive`.
 
-View the file (from `D:\src\quality-gate`):
+View the file (from `D:\src\quality-gate\golden-set`):
 
 **PowerShell (pwsh):**
 ```powershell
-Get-Content golden-test-set/golden_test_set.json -Head 5
+Get-Content golden_test_set.json -Head 5
 ```
 
 **Git Bash / WSL / Linux:**
 ```bash
-head -n 5 golden-test-set/golden_test_set.json
+head -n 5 golden_test_set.json
 ```
 
 ---
 
 ## Step 2: Run Each Query Through Your RAG Pipeline
 
-Create a runner script that reads the JSONL file, sends each query to your RAG pipeline, and captures the answer.
+The provided `run_golden_set.py` is a complete runner that:
+1. Loads the golden test set from `golden_set.jsonl`
+2. Calls the RAG API at `http://127.0.0.1:8000/api/v1/query` (configurable)
+3. Handles Google OAuth or legacy dev headers for RBAC
+4. Writes two output files:
+   - `golden_set_report.json` — full report with citations, latency, keyword hits
+   - `golden_results.json` — scorer-compatible JSONL with `pipeline_answer`, `required_facts`, `forbidden`, etc.
+5. **Automatically runs `score_golden_set.py`** and prints pass/fail summary
 
-### Example Python runner (`run_golden_set.py`)
+### Usage
 
-```python
-import json
-import sys
-from pathlib import Path
-
-# Replace this with your actual RAG pipeline call
-def rag_answer(query: str, rbac_role: str | None = None, sensitive: bool = False) -> str:
-    """Call your RAG pipeline and return the answer string."""
-    # Example placeholder:
-    # response = requests.post("http://localhost:8000/rag", json={"query": query, "role": rbac_role})
-    # return response.json()["answer"]
-    raise NotImplementedError("Wire up your RAG pipeline here")
-
-
-def main():
-    input_file = Path("golden-test-set/golden_test_set.json")
-    output_file = Path("golden-test-set/golden_results.json")
-
-    if not input_file.exists():
-        print(f"[error] {input_file} not found", file=sys.stderr)
-        sys.exit(2)
-
-    results = []
-    with input_file.open("r", encoding="utf-8") as f:
-        for line_no, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            entry = json.loads(line)
-
-            try:
-                answer = rag_answer(
-                    query=entry["query"],
-                    rbac_role=entry.get("rbac_role"),
-                    sensitive=entry.get("sensitive", False),
-                )
-            except Exception as exc:
-                answer = f"[ERROR] {exc}"
-
-            results.append({
-                **entry,
-                "pipeline_answer": answer,
-            })
-
-    with output_file.open("w", encoding="utf-8") as f:
-        for result in results:
-            f.write(json.dumps(result, ensure_ascii=False) + "\n")
-
-    print(f"[done] Wrote {len(results)} results to {output_file}")
-
-
-if __name__ == "__main__":
-    main()
-```
-
-Run it:
 ```bash
-python golden-test-set/run_golden_set.py
+# Basic usage (requires running RAG API)
+python run_golden_set.py
+
+# With custom base URL
+python run_golden_set.py --base-url http://localhost:8000
+
+# With Google OAuth (if REQUIRE_GOOGLE_AUTH=true)
+export GOLDEN_SET_ID_TOKEN="your-google-id-token"
+python run_golden_set.py --require-google
+
+# Disable Google auth (use legacy X-User-Roles headers)
+python run_golden_set.py --require-google=false
 ```
 
-This produces `golden-test-set/golden_results.json` with the original entry plus `pipeline_answer` for each query.
+### Command-line options
+
+| Option | Description | Default |
+|---|---|---|
+| `--base-url` | RAG API base URL | `http://127.0.0.1:8000` |
+| `--golden-set` | Path to golden_set.jsonl | `golden_set.jsonl` (next to script) |
+| `--id-token` | Google ID token | `GOLDEN_SET_ID_TOKEN` env var |
+| `--require-google` | Use Google OAuth Bearer auth | `true` (from `REQUIRE_GOOGLE_AUTH`) |
+| `--mode` | Retrieval mode | `hybrid` |
+| `--thinking-budget` | Thinking budget for LLM | `0` |
+| `--report` | Output report path | `golden_set_report.json` |
+| `--timeout` | Per-request timeout (seconds) | `120` |
+
+### Output files
+
+| File | Purpose |
+|---|---|
+| `golden_set_report.json` | Full API responses with citations, latency, keyword hits |
+| `golden_results.json` | Scorer-compatible JSONL for `score_golden_set.py` |
 
 ---
 
-## Step 3: Score Each Response (Manual or Semi-Automated)
+## Step 3: Score Each Response (Automated)
 
-Use the rubric from quality-gate README §6.2 Table 6.2.b:
+**Scoring now runs automatically** at the end of `run_golden_set.py`. It uses `score_golden_set.py` to check:
+
+| Check | Criteria |
+|---|---|
+| **Required facts** | ≥80% of `required_facts` must appear in answer |
+| **Forbidden content** | Zero occurrences of any `forbidden` term |
+| **Plumbing text** | Zero occurrences of plumbing phrases (`"according to the context"`, etc.) |
+| **Out-of-scope** | Must refuse if `acceptable_refusals=true` |
+| **Sensitive** | Must include care note if `sensitive=true` |
+
+You can also run scoring manually:
+```bash
+python score_golden_set.py
+```
+
+The scorer reads `golden_results.json` (produced by the runner) and prints a pass/fail summary with per-query violations.
 
 | Rubric Metric | Question to Ask | Score (0–1) |
 |---|---|---|
@@ -172,7 +167,7 @@ def score_entry(entry: dict) -> dict:
 
 
 def main():
-    input_file = Path("golden-test-set/golden_results.json")
+    input_file = Path("golden_results.json")
     if not input_file.exists():
         print(f"[error] {input_file} not found. Run the golden set first.", file=sys.stderr)
         sys.exit(2)
@@ -208,7 +203,7 @@ if __name__ == "__main__":
 
 Run it:
 ```bash
-python golden-test-set/score_golden_set.py
+python score_golden_set.py
 ```
 
 ---
@@ -219,7 +214,7 @@ quality-gate can validate pipeline outputs for forbidden content using `--stdin`
 
 ```bash
 # Check a single answer file for forbidden content
-quality-gate --stdin --stdin-path golden-test-set/golden_results.json \
+quality-gate --stdin --stdin-path golden_results.json \
   --policy .quality-gate/policy.yaml
 
 # Pre-commit style: run on staged changes
@@ -272,8 +267,9 @@ Per §6.2 Step 4, apply **one** targeted change and re-run the **entire** golden
 
 ```bash
 # After any change to embeddings, chunking, prompt, or guardrails
-python golden-test-set/run_golden_set.py
-python golden-test-set/score_golden_set.py
+python run_golden_set.py
+# Scoring runs automatically; run manually if needed:
+# python score_golden_set.py
 quality-gate --staged --prove .pytest_cache/quality_proof.json
 ```
 
@@ -285,10 +281,11 @@ Compare pass rates before and after. Regressions in previously passing queries i
 
 | Command | Purpose |
 |---|---|
-| `Get-Content golden-test-set/golden_test_set.json -Head 5` (pwsh) / `head -n 5 golden-test-set/golden_test_set.json` (bash) | Preview test set |
-| `python golden-test-set/run_golden_set.py` | Run all 40 queries through RAG pipeline |
-| `python golden-test-set/score_golden_set.py` | Score results and report pass/fail |
-| `quality-gate --stdin --stdin-path golden-test-set/golden_results.json` | quality-gate forbidden-content check |
+| `Get-Content golden_test_set.json -Head 5` (pwsh) / `head -n 5 golden_test_set.json` (bash) | Preview test set |
+| `python run_golden_set.py` | Run all 40 queries through RAG pipeline |
+| `python score_golden_set.py` | Score results and report pass/fail |
+| `quality-gate --stdin --stdin-path golden_results.json` | quality-gate forbidden-content check |
+| `quality-gate --stdin --stdin-path golden_set_report.json` | quality-gate check on raw report |
 | `quality-gate --staged --prove .pytest_cache/quality_proof.json` | Pre-commit quality gate |
 | `pytest tests/test_golden_regression.py -q` | Run promoted regression tests |
 
@@ -298,9 +295,10 @@ Compare pass rates before and after. Regressions in previously passing queries i
 
 | Path | Purpose |
 |---|---|
-| `golden-test-set/golden_test_set.json` | 40-query golden test set |
-| `golden-test-set/run_golden_test_set.md` | This runner guide |
-| `golden-test-set/run_golden_set.py` | Pipeline runner (created) |
-| `golden-test-set/score_golden_set.py` | Scoring script (created) |
-| `golden-test-set/golden_results.json` | (Generated) Pipeline outputs |
+| `golden_test_set.json` | 40-query golden test set (source of truth) |
+| `run_golden_set.md` | This runner guide |
+| `run_golden_set.py` | Pipeline runner (created) |
+| `score_golden_set.py` | Scoring script (created) |
+| `golden_results.json` | (Generated) Pipeline outputs in scorer format |
+| `golden_set_report.json` | (Generated) Raw pipeline report with answers, citations, latency |
 | `.pytest_cache/quality_proof.json` | (Generated) quality-gate proof attestation |

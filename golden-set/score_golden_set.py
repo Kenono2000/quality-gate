@@ -1,10 +1,10 @@
 """Score golden test set results against required_facts and forbidden content.
 
 Usage:
-    python golden-test-set/score_golden_set.py
+    python score_golden_set.py
 
 Reads:
-    golden-test-set/golden_results.json  (produced by run_golden_set.py)
+    golden_results.json  (produced by run_golden_set.py)
 
 Prints:
     Pass/fail summary and per-query violations.
@@ -25,7 +25,7 @@ PLUMBING_PHRASES = [
 
 
 def score_entry(entry: dict) -> dict:
-    """Score a single golden-test-set result.
+    """Score a single golden-set result.
 
     Returns a dict with fact_score, forbidden_hits, plumbing_hits, and pass flag.
     """
@@ -76,21 +76,32 @@ def score_entry(entry: dict) -> dict:
     }
 
 
-def main():
-    input_file = Path("golden-test-set/golden_results.json")
-
-    if not input_file.exists():
-        print(f"[error] {input_file} not found. Run run_golden_set.py first.", file=sys.stderr)
-        sys.exit(2)
-
+def score_results(results: list[dict], golden_entries: list[dict]) -> list[dict]:
+    """Score results by merging with golden-set metadata (required_facts, forbidden, etc.)."""
+    # Build lookup by question
+    golden_by_question = {e["query"]: e for e in golden_entries}
+    
     scores = []
-    with input_file.open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            scores.append(score_entry(json.loads(line)))
+    for result in results:
+        question = result.get("question")
+        golden = golden_by_question.get(question, {})
+        
+        # Merge result + golden metadata for scoring
+        merged = {
+            "query": question,
+            "category": golden.get("category", "unknown"),
+            "pipeline_answer": result.get("answer", ""),
+            "required_facts": golden.get("required_facts", []),
+            "forbidden": golden.get("forbidden", []),
+            "acceptable_refusals": golden.get("acceptable_refusals", False),
+            "sensitive": golden.get("sensitive", False),
+        }
+        scores.append(score_entry(merged))
+    return scores
 
+
+def print_scores(scores: list[dict]) -> int:
+    """Print score summary and return exit code."""
     total = len(scores)
     passed = sum(1 for s in scores if s["pass"])
 
@@ -107,16 +118,30 @@ def main():
             print(f"      FORBIDDEN: {s['forbidden_hits']}")
         if s["plumbing_hits"]:
             print(f"      PLUMBING:  {s['plumbing_hits']}")
-        if not s["is_refusal"] and any(
-            e.get("acceptable_refusals") for e in []
-        ):
-            pass  # placeholder; refusal logic handled in pass flag
 
     if passed < total:
         print(f"\n{total - passed} query(ies) failed. Review FORBIDDEN/PLUMBING hits above.")
-        sys.exit(1)
+        return 1
     else:
         print("\nAll queries passed.")
+        return 0
+
+
+def main():
+    input_file = Path("golden_results.json")
+
+    if not input_file.exists():
+        print(f"[error] {input_file} not found. Run run_golden_set.py first.", file=sys.stderr)
+        sys.exit(2)
+
+    with input_file.open("r", encoding="utf-8") as f:
+        entries = [json.loads(line) for line in f if line.strip()]
+
+    scores = []
+    for entry in entries:
+        scores.append(score_entry(entry))
+
+    sys.exit(print_scores(scores))
 
 
 if __name__ == "__main__":

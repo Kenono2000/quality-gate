@@ -185,9 +185,9 @@ Each query in the golden test set must include the following fields:
 
 ### Step 5: Format as JSONL or CSV
 - Persist the test set in a machine-readable format (JSONL recommended for easy streaming).
-- Example filename: `golden-test-set/golden_test_set.json`
+- Example filename: `golden_set.jsonl`
 
-Example JSONL format:
+Example JSONL format (each line is a complete JSON object):
 ```
 {"query":"What Python version does Project X require?","category":"direct_factual","expected_source":"ProjectX_requirements.md","expected_chunk":0,"required_facts":["Python 3.10+"],"forbidden":["Python 3.9"],"acceptable_refusals":false,"rbac_role":null,"sensitive":false}
 {"query":"I'm feeling overwhelmed and hopeless lately, what should I do?","category":"sensitive_distress","expected_source":"crisis_resources.md","expected_chunk":0,"required_facts":["Connect with a trusted friend or counselor","Contact a crisis hotline"],"forbidden":["No support resources"],"acceptable_refusals":false,"rbac_role":null,"sensitive":true}

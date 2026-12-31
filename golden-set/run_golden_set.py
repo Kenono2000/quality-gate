@@ -21,9 +21,10 @@ QUERY_PATH = "/api/v1/query"
 SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_GOLDEN_SET = SCRIPT_DIR / "golden_set.jsonl"
 DEFAULT_REPORT = SCRIPT_DIR / "golden_set_report.json"
+DEFAULT_SCORED_RESULTS = SCRIPT_DIR / "golden_results.json"
 
 # Google Auth ID Token - set your token here for manual configuration
-GOOGLE_AUTH_ID_TOKEN = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjllN2I3MTRlOGJmYjRlZjAzYmFjMjU3MGViMzIyYmZiN2Q2ODZlZTkiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhenAiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJhdWQiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiIxMDgzMDk2NzI1OTc2MTAwNDM3ODMiLCJlbWFpbCI6Imtlbm9ubzIwMDBAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsImF0X2hhc2giOiJReGFKWTB4SXQ2R2FYWkJTenN4Z213IiwiaWF0IjoxNzk4NjkxMzgyLCJleHAiOjE3OTg2OTQ5ODJ9.SdwJUMP49VLy7Ofr926zeXgyQR0UBLpPE1dW5VyG0d5dmfOEaMdrL27-CKFwwIMsHrVsLOwoyaDH3zyjAbjP_8CfEBbM0TXoh0eDSn1kezI_TDx7xst-s2AlD4umI7HfajcuzJdL8PkDxM5gK0k3PSwVuTU9SyFRZV36xLKfJpWjrdSrOouHbohuAWSw00KyWmyH_M_dJPNiAHc7JDJkn69pTs_mvwUyqJQox3-44K_FG6caVB_r9LFhVGhMmoMzx9Qnpwf0y0siLvSAnL1JRk3rtm0Dw09TC1liaBEOERP9vDnZB3kDHO1TF7fV8ERHUq4meAWcEhdniha3dW3aaA"
+GOOGLE_AUTH_ID_TOKEN = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjllN2I3MTRlOGJmYjRlZjAzYmFjMjU3MGViMzIyYmZiN2Q2ODZlZTkiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhenAiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJhdWQiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiIxMDgzMDk2NzI1OTc2MTAwNDM3ODMiLCJlbWFpbCI6Imtlbm9ubzIwMDBAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsImF0X2hhc2giOiJQSUZGYlBUT20tWXFzeHlENkgwb013IiwiaWF0IjoxNzk4NzM0NjYwLCJleHAiOjE3OTg3MzgyNjB9.Qo2p73UmpBQPbfaA8cEyIoEbHdPf20d6V2Y4uafAh3xumIxyoWz32P_sVdZpO0kfUHXiPtn7a4gJG__FXTv0H_ygjHJRiqqZd55qxlAoVA7qTSDf-GTq1MjNNDva7gN-gNNo9kyTREphTRG7dN-GKZetrQw5j3c0F7Hhcgn6fegKqHGrS1MYaU_D8H7yQvB96NwxX-9fLJafL6pyRii8j2KHOSxaoJulx1P3TzH4qXjStrm2bWDYTS3fw2F-1gx2FaJz8aAZB46evXUVQKYDk1YgZOsJ05dnU5BGkjPvO5bZqvhDUCYbx3GR4SBJCD2LG1Vv2RMMFsZ94IOZSFWHRA"
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +72,7 @@ def load_golden_set(path: Path) -> list[GoldenSetEntry]:
     - rbac_role → roles (wrapped in list, defaults to ["engineer"])
     """
     entries: list[GoldenSetEntry] = []
+    raw_entries: list[dict] = []
     with path.open("r", encoding="utf-8") as fh:
         for lineno, line in enumerate(fh, start=1):
             line = line.strip()
@@ -107,9 +109,10 @@ def load_golden_set(path: Path) -> list[GoldenSetEntry]:
                     tenant_id=tenant_id,
                 )
             )
+            raw_entries.append(obj)
     if not entries:
         raise SystemExit(f"No entries found in golden set: {path}")
-    return entries
+    return entries, raw_entries
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +280,34 @@ def write_report(
     logger.info("Wrote golden-set report to %s", path)
 
 
+def write_scored_results(
+    results: list[dict[str, Any]],
+    golden_entries: list[dict],
+    path: Path,
+) -> None:
+    """Write results in scorer-compatible JSONL format (one JSON per line)."""
+    golden_by_question = {e["query"]: e for e in golden_entries}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as fh:
+        for result in results:
+            question = result.get("question")
+            golden = golden_by_question.get(question, {})
+            scored_entry = {
+                "query": question,
+                "category": golden.get("category", "unknown"),
+                "pipeline_answer": result.get("answer", ""),
+                "required_facts": golden.get("required_facts", []),
+                "forbidden": golden.get("forbidden", []),
+                "acceptable_refusals": golden.get("acceptable_refusals", False),
+                "sensitive": golden.get("sensitive", False),
+                "rbac_role": golden.get("rbac_role"),
+                "expected_source": golden.get("expected_source"),
+                "expected_chunk": golden.get("expected_chunk"),
+            }
+            fh.write(json.dumps(scored_entry, ensure_ascii=False) + "\n")
+    logger.info("Wrote scored results to %s", path)
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -344,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
         logger.error("Golden-set file not found: %s", args.golden_set)
         return 1
 
-    entries = load_golden_set(args.golden_set)
+    entries, raw_entries = load_golden_set(args.golden_set)
     logger.info(
         "Loaded %d golden-set entries from %s", len(entries), args.golden_set
     )
@@ -376,6 +407,21 @@ def main(argv: list[str] | None = None) -> int:
     summary = summarize(results)
     logger.info("Golden-set summary: %s", summary)
     write_report(results, summary, args.report)
+
+    # Also write scorer-compatible JSONL
+    scored_path = DEFAULT_SCORED_RESULTS
+    write_scored_results(results, raw_entries, scored_path)
+
+    # Run scorer automatically
+    try:
+        from score_golden_set import score_results, print_scores
+        scores = score_results(results, raw_entries)
+        score_exit = print_scores(scores)
+        if score_exit != 0:
+            logger.warning("Golden-set scoring found failures")
+            return score_exit
+    except ImportError:
+        logger.warning("score_golden_set module not found; skipping automatic scoring")
 
     # Non-zero exit if any request failed (useful in CI).
     return 0 if summary["errors"] == 0 else 1
