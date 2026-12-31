@@ -47,3 +47,6 @@ Thumbs.db
 *.swo
 docs/.~lock.agent-resolution.docx#
 .env
+golden-set/golden_set.jsonl
+golden-set/golden_set_machine_report.json
+golden-set/golden_set_human_report.json
