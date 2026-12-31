@@ -36,8 +36,8 @@ QUERY_PATH = "/api/v1/query"
 
 # Default golden-set file lives next to this script.
 DEFAULT_GOLDEN_SET = SCRIPT_DIR / "golden_set.jsonl"
-DEFAULT_REPORT = SCRIPT_DIR / "golden_set_report.json"
-DEFAULT_SCORED_RESULTS = SCRIPT_DIR / "golden_results.json"
+DEFAULT_REPORT = SCRIPT_DIR / "golden_set_human_report.json"
+DEFAULT_SCORED_RESULTS = SCRIPT_DIR / "golden_set_machine_report.json"
 
 
 # ---------------------------------------------------------------------------

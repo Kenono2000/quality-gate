@@ -65,8 +65,8 @@ The provided `run_golden_set.py` is a complete runner that:
 2. Calls the RAG API at `http://127.0.0.1:8000/api/v1/query` (configurable)
 3. Handles Google OAuth or legacy dev headers for RBAC
 4. Writes two output files:
-   - `golden_set_report.json` — full report with citations, latency, keyword hits
-   - `golden_results.json` — scorer-compatible JSONL with `pipeline_answer`, `required_facts`, `forbidden`, etc.
+   - `golden_set_human_report.json` — full report with citations, latency, keyword hits
+   - `golden_set_machine_report.json` — scorer-compatible JSONL with `pipeline_answer`, `required_facts`, `forbidden`, etc.
 5. **Automatically runs `score_golden_set.py`** and prints pass/fail summary
 ### 4.1 Usage
 ```bash
@@ -93,14 +93,14 @@ python run_golden_set.py --require-google=false
 | `--require-google` | Use Google OAuth Bearer auth | `true` (from `REQUIRE_GOOGLE_AUTH`) |
 | `--mode` | Retrieval mode | `hybrid` |
 | `--thinking-budget` | Thinking budget for LLM | `0` |
-| `--report` | Output report path | `golden_set_report.json` |
+| `--report` | Output report path | `golden_set_human_report.json` |
 | `--timeout` | Per-request timeout (seconds) | `120` |
 ### 4.3 Output Files
 **Table 4.3 — Runner output files.**
 | File | Purpose |
 |---|---|
-| `golden_set_report.json` | Full API responses with citations, latency, keyword hits |
-| `golden_results.json` | Scorer-compatible JSONL for `score_golden_set.py` |
+| `golden_set_human_report.json` | Full API responses with citations, latency, keyword hits |
+| `golden_set_machine_report.json` | Scorer-compatible JSONL for `score_golden_set.py` |
 ## 5. Step 3 Score Each Response
 ### 5.1 Automatic Scoring at Runner End
 `run_golden_set.py` automatically runs `score_golden_set.py` at the end. The scorer checks:
@@ -121,12 +121,12 @@ python score_golden_set.py
 ### 5.2 quality-gate CLI Integration
 Instead of the custom scorer, you can use quality-gate's built-in forbidden-content check:
 ```bash
-# Check golden_results.json for forbidden content
-quality-gate --stdin --stdin-path golden_results.json \
+# Check golden_set_machine_report.json for forbidden content
+quality-gate --stdin --stdin-path golden_set_machine_report.json \
   --policy .quality-gate/policy.yaml
 
 # Or check the raw report
-quality-gate --stdin --stdin-path golden_set_report.json
+quality-gate --stdin --stdin-path golden_set_human_report.json
 ```
 #### Exit Codes
 **Table 5.2 — `quality-gate` CLI exit codes.**
@@ -209,8 +209,8 @@ python -m pytest -q  # full suite (hermetic; integration marker deselected)
 | `Get-Content golden_test_set.json -Head 5` (pwsh) / `head -n 5 golden_test_set.json` (bash) | Preview test set |
 | `python run_golden_set.py` | Run all 40 queries through RAG pipeline |
 | `python score_golden_set.py` | Score results and report pass/fail (custom scorer) |
-| `quality-gate --stdin --stdin-path golden_results.json` | quality-gate forbidden-content check |
-| `quality-gate --stdin --stdin-path golden_set_report.json` | quality-gate check on raw report |
+| `quality-gate --stdin --stdin-path golden_set_machine_report.json` | quality-gate forbidden-content check |
+| `quality-gate --stdin --stdin-path golden_set_human_report.json` | quality-gate check on raw report |
 | `quality-gate --staged --prove .pytest_cache/quality_proof.json` | Pre-commit quality gate |
 | `quality-gate --ai-governance .` | NIST AI RMF / ISO 42001 / EU CRA governance gate |
 | `quality-gate --maturity .` | Autonomy Maturity Model scoring |
@@ -434,8 +434,8 @@ When a query consistently passes or fails, promote it:
 | `run_golden_set.md` | This runner guide |
 | `run_golden_set.py` | Pipeline runner (created) |
 | `score_golden_set.py` | Scoring script (created) |
-| `golden_results.json` | (Generated) Pipeline outputs in scorer format |
-| `golden_set_report.json` | (Generated) Raw pipeline report with answers, citations, latency |
+| `golden_set_machine_report.json` | (Generated) Pipeline outputs in scorer format |
+| `golden_set_human_report.json` | (Generated) Raw pipeline report with answers, citations, latency |
 | `.pytest_cache/quality_proof.json` | (Generated) quality-gate proof attestation |
 ## 12. Related Governance Contracts
 - **`forbidden_terms_policy.json`** (`D:\src\enterprise-rag-pgvector-rbac\forbidden_terms_policy.json`) — the declarative policy loaded by `app/services/forbidden_terms.py`. The golden set's `forbidden` fields and `out_of_scope` categories map directly to this policy's `forbidden_terms` and `out_of_scope_patterns`.

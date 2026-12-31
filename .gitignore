@@ -46,3 +46,4 @@ Thumbs.db
 *.swp
 *.swo
 docs/.~lock.agent-resolution.docx#
+.env

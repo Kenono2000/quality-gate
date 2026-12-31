@@ -128,7 +128,7 @@ def print_scores(scores: list[dict]) -> int:
 
 
 def main():
-    input_file = Path("golden_results.json")
+    input_file = Path("golden_set_machine_report.json")
 
     if not input_file.exists():
         print(f"[error] {input_file} not found. Run run_golden_set.py first.", file=sys.stderr)

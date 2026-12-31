@@ -1,0 +1,3468 @@
+{
+  "summary": {
+    "total": 24,
+    "ok": 24,
+    "errors": 0,
+    "no_auth_docs": 0,
+    "avg_latency_ms": 8045.79,
+    "keyword_hit_rate": 4.042
+  },
+  "results": [
+    {
+      "question": "What is the stock price of Apple today?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 6041.73,
+      "request_id": "868f1b49-5ac6-4acf-8d71-8e4c5037e667",
+      "keyword_hits": [],
+      "answer": "I do not have sufficient information in the available information to answer this question.",
+      "citations": [
+        {
+          "document_id": "five-mistakes-founders-make-that-sabotage-organizations",
+          "title": "five-mistakes-founders-make-that-sabotage-organizations",
+          "similarity_score": 0.204,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-things-christians-can-learn-from-apple",
+          "title": "5-things-christians-can-learn-from-apple",
+          "similarity_score": 0.354,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "divide-did-conquer",
+          "title": "divide-did-conquer",
+          "similarity_score": 0.236,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "america-s-most-inspiring-companies",
+          "title": "america-s-most-inspiring-companies",
+          "similarity_score": 0.229,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "does-your-teenager-have-a-mobile-phone",
+          "title": "does-your-teenager-have-a-mobile-phone",
+          "similarity_score": 0.223,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "just-dont-lose-your-cow",
+          "title": "just-dont-lose-your-cow",
+          "similarity_score": 0.22,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-things-your-iphone-cant-do",
+          "title": "5-things-your-iphone-cant-do",
+          "similarity_score": 0.207,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-must-have-apps-to-save-you-money",
+          "title": "3-must-have-apps-to-save-you-money",
+          "similarity_score": 0.206,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "do-women-even-matter",
+          "title": "do-women-even-matter",
+          "similarity_score": 0.206,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-s-the-apple-of-your-eye",
+          "title": "what-s-the-apple-of-your-eye",
+          "similarity_score": 0.205,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "thanks-for-the-raise-i-m-leaving",
+          "title": "thanks-for-the-raise-i-m-leaving",
+          "similarity_score": 0.203,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "four-reasons-the-glass-is-half-full",
+          "title": "four-reasons-the-glass-is-half-full",
+          "similarity_score": 0.201,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "stop-doing-that",
+          "title": "stop-doing-that",
+          "similarity_score": 0.197,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "give-out-and-go-up",
+          "title": "give-out-and-go-up",
+          "similarity_score": 0.196,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "casting-a-clear-vision-in-uncertain-times",
+          "title": "casting-a-clear-vision-in-uncertain-times",
+          "similarity_score": 0.194,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-am-i-worth",
+          "title": "what-am-i-worth",
+          "similarity_score": 0.193,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "are-you-resistant-to-the-change-generation-iy-brings",
+          "title": "are-you-resistant-to-the-change-generation-iy-brings",
+          "similarity_score": 0.192,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "generation-iy-students-who-don-t-fit-the-mold-nick-daloiso",
+          "title": "generation-iy-students-who-don-t-fit-the-mold-nick-daloiso",
+          "similarity_score": 0.191,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "would-you-compromise-for-more-attention",
+          "title": "would-you-compromise-for-more-attention",
+          "similarity_score": 0.19,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-hardest-questions",
+          "title": "the-hardest-questions",
+          "similarity_score": 0.19,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.212,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Why do we exist as human beings?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 6548.3,
+      "request_id": "d5967740-c2f1-4785-b73b-c7ea9dfbd061",
+      "keyword_hits": [
+        "glory",
+        "God",
+        "relationship",
+        "created"
+      ],
+      "answer": "We exist because God created us for a purpose: to know Him, to live in relationship with Him, and to bring Him glory [Doc: what-are-you-doing-for-heaven-s-sake, Chunk 0]. Human life is not meaningless or arbitrary; it is meant to reflect God\u2019s presence and honor Him [Doc: why-are-we-here, Chunk 0]. [Doc: why-are-we-here, Chunk 0] That purpose is stated very directly: \u201cYou are worthy, O Lord, to receive glory and honor and authority; for You created all things, and by Your will they exist and were created.\u201d [Doc: why-we-exist, Chunk 0] \u2014 Revelation 4:11 In other words, our existence is rooted in God\u2019s will, and our lives are meant to give Him glory. [Doc: why-we-exist, Chunk 0] The same passage also says God created us to know Him and to have a relationship with Him [Doc: why-are-we-here, Chunk 0]. Jesus said, \u201cThis is eternal life: that they may know You, the only true God, and the One You have sent \u2013 Jesus Christ.\u201d [Doc: why-are-we-here, Chunk 0] And God\u2019s desire for relationship is reflected in Jesus teaching us to pray, \u201cFather, Your name be honored as holy.\u201d [Doc: why-are-we-here, Chunk 0] \u2014 Luke 11:2 So the short answer is: we exist because God created us to know Him, enjoy relationship with Him, and glorify Him [Doc: why-are-we-here, Chunk 0]. [Doc: why-are-we-here, Chunk 0]",
+      "citations": [
+        {
+          "document_id": "did-god-create-the-world-because-he-was-lonely",
+          "title": "did-god-create-the-world-because-he-was-lonely",
+          "similarity_score": 0.552,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "was-god-ever-lonely",
+          "title": "was-god-ever-lonely",
+          "similarity_score": 0.533,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-we-exist",
+          "title": "why-we-exist",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-are-we-here",
+          "title": "why-are-we-here",
+          "similarity_score": 0.599,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "truly-human",
+          "title": "truly-human",
+          "similarity_score": 0.532,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "who-am-i-and-why-am-i-here",
+          "title": "who-am-i-and-why-am-i-here",
+          "similarity_score": 0.524,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "did-god-create-the-world-because-he-was-lonely",
+          "title": "did-god-create-the-world-because-he-was-lonely",
+          "similarity_score": 0.518,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-are-you-doing-for-heaven-s-sake",
+          "title": "what-are-you-doing-for-heaven-s-sake",
+          "similarity_score": 0.517,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "salon-hard-wired-for-relationships",
+          "title": "salon-hard-wired-for-relationships",
+          "similarity_score": 0.499,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "conversations-with-siri",
+          "title": "conversations-with-siri",
+          "similarity_score": 0.498,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "everybody-s-on-some-purpose",
+          "title": "everybody-s-on-some-purpose",
+          "similarity_score": 0.494,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "god-s-character-and-plan",
+          "title": "god-s-character-and-plan",
+          "similarity_score": 0.485,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "truly-human",
+          "title": "truly-human",
+          "similarity_score": 0.48,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-bible-and-depression",
+          "title": "the-bible-and-depression",
+          "similarity_score": 0.474,
+          "chunk_index": 4
+        },
+        {
+          "document_id": "radical-mentoring-on-purpose",
+          "title": "radical-mentoring-on-purpose",
+          "similarity_score": 0.474,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "prairie-chickens-and-purpose",
+          "title": "prairie-chickens-and-purpose",
+          "similarity_score": 0.473,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "our-image-of-god",
+          "title": "our-image-of-god",
+          "similarity_score": 0.469,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "was-god-ever-lonely",
+          "title": "was-god-ever-lonely",
+          "similarity_score": 0.466,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "only-human",
+          "title": "only-human",
+          "similarity_score": 0.465,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "who-are-you-exactly-the-art-of-knowing-yourself",
+          "title": "who-are-you-exactly-the-art-of-knowing-yourself",
+          "similarity_score": 0.46,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.507,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Quote the exact verse about the goal of life from the goal-of-life document.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 6682.98,
+      "request_id": "eb752503-802f-46f2-9474-aa494688070c",
+      "keyword_hits": [
+        "Ephesians 1:17-19",
+        "knowing Christ brings the only real meaning"
+      ],
+      "answer": "Here is the exact verse from the passage: I keep asking that the God of our Lord Jesus Christ, the glorious Father, may give you the Spirit of wisdom and revelation, so that you may know Him better [Doc: the-goal-of-life, Chunk 0]. I pray also that the eyes of your heart may be enlightened in order that you may know the hope [Doc: the-goal-of-life, Chunk 0] to which He has called you, the riches of His glorious inheritance in the saints, and His incomparably great authority for us who believe.. [Doc: the-goal-of-life, Chunk 0] That passage is tied to the point that **knowing Christ brings the only real meaning and purpose to the human soul** [Doc: the-goal-of-life, Chunk 0]. Ephesians 1:17-19 is the reference given for it [Doc: the-goal-of-life, Chunk 0]. If you\u2019d like, I can also quote the surrounding sentence that explains the goal of life in one line [Doc: are-you-chasing-the-right-goals, Chunk 1].",
+      "citations": [
+        {
+          "document_id": "set-huge-goals",
+          "title": "set-huge-goals",
+          "similarity_score": 0.558,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "are-you-chasing-the-right-goals",
+          "title": "are-you-chasing-the-right-goals",
+          "similarity_score": 0.517,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-goal-of-life",
+          "title": "the-goal-of-life",
+          "similarity_score": 0.499,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-goal-of-the-gospel",
+          "title": "the-goal-of-the-gospel",
+          "similarity_score": 0.479,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-key-to-life",
+          "title": "the-key-to-life",
+          "similarity_score": 0.478,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "defining-your-ultimate-goal",
+          "title": "defining-your-ultimate-goal",
+          "similarity_score": 0.478,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-is-the-vision-for-your-life",
+          "title": "what-is-the-vision-for-your-life",
+          "similarity_score": 0.474,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-full-life",
+          "title": "a-full-life",
+          "similarity_score": 0.472,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-philosophy-of-the-good",
+          "title": "a-philosophy-of-the-good",
+          "similarity_score": 0.471,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "ancient-wisdom-for-good-living",
+          "title": "ancient-wisdom-for-good-living",
+          "similarity_score": 0.469,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "are-you-chasing-the-right-goals",
+          "title": "are-you-chasing-the-right-goals",
+          "similarity_score": 0.464,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-why-of-life-purpose-statements",
+          "title": "the-why-of-life-purpose-statements",
+          "similarity_score": 0.464,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "this-should-be-your-life-goal",
+          "title": "this-should-be-your-life-goal",
+          "similarity_score": 0.46,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "before-choosing-goals-define-your-purpose",
+          "title": "before-choosing-goals-define-your-purpose",
+          "similarity_score": 0.459,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-why-of-life-purpose-statements",
+          "title": "the-why-of-life-purpose-statements",
+          "similarity_score": 0.457,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "get-a-life",
+          "title": "get-a-life",
+          "similarity_score": 0.453,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-does-the-bible-say-about-setting-goals",
+          "title": "what-does-the-bible-say-about-setting-goals",
+          "similarity_score": 0.452,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "full-of-joy",
+          "title": "full-of-joy",
+          "similarity_score": 0.451,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "is-there-life-during-life",
+          "title": "is-there-life-during-life",
+          "similarity_score": 0.45,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-set-a-faith-goal",
+          "title": "how-to-set-a-faith-goal",
+          "similarity_score": 0.449,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.473,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What is the meaning of life according to the Bible?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7499.83,
+      "request_id": "3eba50cf-1151-4c90-b6ba-a38bc7e2865c",
+      "keyword_hits": [
+        "knowing Christ",
+        "real meaning",
+        "purpose",
+        "Ephesians 1"
+      ],
+      "answer": "According to the Bible, the meaning of life is found in knowing Christ and living in connection with God, not in chasing pleasure, success, or possessions [Doc: the-goal-of-life, Chunk 0]. Knowing Christ brings \u201cthe only real meaning and purpose to the human soul,\u201d [Doc: the-goal-of-life, Chunk 0] \u2014 Ephesians 1:17-19 and Ephesians 1 says that God gives wisdom and revelation so that you may know Him better and understand \u201cthe hope to which He has called you\u201d [Doc: the-goal-of-life, Chunk 0]. Ephesians 1:17-19. Life is also meant to be lived for God\u2019s glory [Doc: turn-your-beliefs-into-behavior, Chunk 0]. One passage says, \u201cWe are here to bring glory to God\u2014nothing more, nothing less,\u201d [Doc: for-his-glory, Chunk 0] and calls us to be faithful to what God has set before each of us [Doc: for-his-glory, Chunk 0]. That means the Bible\u2019s answer is not merely to exist, but to live a full life with purpose, centered on Christ [Doc: a-full-life, Chunk 0]. So, in simple terms: the Bible points to knowing Christ, receiving real meaning, and living with purpose before God [Doc: the-goal-of-life, Chunk 0; Doc: for-his-glory, Chunk 0]. If you want, I can also help you see how these passages fit together in a very practical way.",
+      "citations": [
+        {
+          "document_id": "the-goal-of-life",
+          "title": "the-goal-of-life",
+          "similarity_score": 0.602,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-full-life",
+          "title": "a-full-life",
+          "similarity_score": 0.57,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "meaning-and-purpose",
+          "title": "meaning-and-purpose",
+          "similarity_score": 0.562,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "for-his-glory",
+          "title": "for-his-glory",
+          "similarity_score": 0.56,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "get-a-life",
+          "title": "get-a-life",
+          "similarity_score": 0.56,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "is-there-life-during-life",
+          "title": "is-there-life-during-life",
+          "similarity_score": 0.56,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-life-of-meaning",
+          "title": "a-life-of-meaning",
+          "similarity_score": 0.541,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-are-we-here",
+          "title": "why-are-we-here",
+          "similarity_score": 0.531,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "conversations-with-siri",
+          "title": "conversations-with-siri",
+          "similarity_score": 0.531,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-live-a-fruitful-meaningful-life",
+          "title": "how-to-live-a-fruitful-meaningful-life",
+          "similarity_score": 0.529,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-christian-life-in-a-nutshell-past-present-future",
+          "title": "the-christian-life-in-a-nutshell-past-present-future",
+          "similarity_score": 0.528,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-key-to-life",
+          "title": "the-key-to-life",
+          "similarity_score": 0.527,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-we-exist",
+          "title": "why-we-exist",
+          "similarity_score": 0.526,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "life-worth-living",
+          "title": "life-worth-living",
+          "similarity_score": 0.525,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "accomplishments",
+          "title": "accomplishments",
+          "similarity_score": 0.524,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "enjoying-the-bible-and-applying-it-to-all-of-life",
+          "title": "enjoying-the-bible-and-applying-it-to-all-of-life",
+          "similarity_score": 0.521,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-life-of-christ-in-us",
+          "title": "the-life-of-christ-in-us",
+          "similarity_score": 0.52,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "living-the-word-of-life",
+          "title": "living-the-word-of-life",
+          "similarity_score": 0.518,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "turn-your-beliefs-into-behavior",
+          "title": "turn-your-beliefs-into-behavior",
+          "similarity_score": 0.517,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-life-youre-meant-to-live",
+          "title": "the-life-youre-meant-to-live",
+          "similarity_score": 0.516,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.538,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Paraphrase the teaching about trust in leadership without verbatim quoting.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7433.56,
+      "request_id": "e47a2608-660e-4469-b902-23938edfed3c",
+      "keyword_hits": [
+        "character",
+        "competence",
+        "consistency",
+        "communication",
+        "trust God"
+      ],
+      "answer": "Trust in leadership grows when people see a leader\u2019s **character**, **competence**, **consistency**, and **communication** [Doc: developing-trust-as-a-leader, Chunk 0]. Trust develops through personal compassion, skill or a willingness to defer to those who know more, a steady and dependable way of leading, and clear, frequent communication marked by transparency and full disclosure [Doc: developing-trust-as-a-leader, Chunk 0]. [Doc: developing-trust-as-a-leader, Chunk 0] The teaching also says trust is not automatic just because someone has a title; it has to be earned over time [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0]. Leaders build it by showing respect, being dependable, and speaking truthfully in a way that matches their actions [Doc: how-to-succeed-in-new-surroundings, Chunk 0]. [Doc: how-to-succeed-in-new-surroundings, Chunk 0] At the heart of this kind of leadership is learning to **trust God** [Doc: leadership-its-about-being-trustworthy, Chunk 0]. A relationship with God gives a leader security and freedom from self-focusedness, which helps the leader focus on others and the common mission [Doc: leadership-its-about-being-trustworthy, Chunk 0]. The more a leader trusts God, the more trustworthy that leader can become. [Doc: leadership-its-about-being-trustworthy, Chunk 0] A simple way to put it is this: trustworthy leadership is less about domination and more about serving others well, with a steady heart, honest words, and a life shaped by trust in God [Doc: how-to-succeed-in-new-surroundings, Chunk 0]. [Doc: trust-a-must-for-leaders-part-4-servant-leadership, Chunk 0]",
+      "citations": [
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.641,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "leadership-its-about-being-trustworthy",
+          "title": "leadership-its-about-being-trustworthy",
+          "similarity_score": 0.624,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "five-leadership-lessons-from-running-the-race",
+          "title": "five-leadership-lessons-from-running-the-race",
+          "similarity_score": 0.621,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "developing-trust-as-a-leader",
+          "title": "developing-trust-as-a-leader",
+          "similarity_score": 0.608,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-succeed-in-new-surroundings",
+          "title": "how-to-succeed-in-new-surroundings",
+          "similarity_score": 0.608,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.606,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "title": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "similarity_score": 0.606,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "without-it-nothing-else-matters",
+          "title": "without-it-nothing-else-matters",
+          "similarity_score": 0.594,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-3-integrity",
+          "title": "trust-a-must-for-leaders-part-3-integrity",
+          "similarity_score": 0.591,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "entering-the-construction-zone",
+          "title": "entering-the-construction-zone",
+          "similarity_score": 0.586,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-thoughts-about-spending-your-leadership-equity-wisely",
+          "title": "5-thoughts-about-spending-your-leadership-equity-wisely",
+          "similarity_score": 0.585,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "3-principles-of-truth-and-trust",
+          "title": "3-principles-of-truth-and-trust",
+          "similarity_score": 0.583,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "should-i-stay-or-should-i-go",
+          "title": "should-i-stay-or-should-i-go",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "another-step-leadership",
+          "title": "another-step-leadership",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-me",
+          "title": "trust-me",
+          "similarity_score": 0.575,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trusting-your-team-with-decisions",
+          "title": "trusting-your-team-with-decisions",
+          "similarity_score": 0.571,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "inseparable-the-sobering-truth-about-tomorrow-s-leaders",
+          "title": "inseparable-the-sobering-truth-about-tomorrow-s-leaders",
+          "similarity_score": 0.564,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "7-times-i-submit-to-people-i-should-be-leading",
+          "title": "7-times-i-submit-to-people-i-should-be-leading",
+          "similarity_score": 0.564,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-in-the-image-of-god-dependence-on-god",
+          "title": "leadership-in-the-image-of-god-dependence-on-god",
+          "similarity_score": 0.563,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "stewards-hold-power-loosely",
+          "title": "stewards-hold-power-loosely",
+          "similarity_score": 0.559,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.59,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What does it mean to have abundant life in Christ?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9219.03,
+      "request_id": "a078c5d5-8da8-4cc9-adfe-4c9d723d1741",
+      "keyword_hits": [
+        "John 10:10",
+        "abundant life",
+        "Christ is our life",
+        "Colossians 3:4"
+      ],
+      "answer": "To have abundant life in Christ means more than having a better or longer life; it means receiving Christ\u2019s own life and living from that reality [Doc: grasping-our-true-identity-in-christ, Chunk 0]. Jesus says, The thief comes only to steal and kill and destroy [Doc: life-abundantly, Chunk 0]. I came that they may have life and have it abundantly [Doc: life-abundantly, Chunk 0] in John 10:10, and that abundant life is not tied to situations like money, success, or whether life feels easy or hard. [Doc: life-abundantly, Chunk 0] It also means that Christ is our life. Colossians 3:4 says, \u201cChrist is our life,\u201d [Doc: brand-new-life, Chunk 0] and that truth points to a deep union with Him: eternal life is not merely a future gift, but Christ Himself given to us. [Doc: brand-new-life, Chunk 0] [Doc: the-life-of-christ-in-us, Chunk 0] [Doc: brand-new-life, Chunk 0] In practice, this abundant life is often experienced as serving others with the gifts God has given, being surrounded by a real community of believers, and being immersed in God\u2019s Word and prayer [Doc: life-abundantly, Chunk 0]. It is a life of inner richness\u2014gratitude, joy, freedom, and contentment\u2014rather than simply \u201chaving\u201d more things [Doc: richness-of-having-vs-richness-of-being, Chunk 1]. [Doc: life-abundantly, Chunk 0] [Doc: richness-of-having-vs-richness-of-being, Chunk 1] So abundant life in Christ is not mainly about external ease; it is about Christ living in you, shaping your inner life, and giving you something better than situations can provide. If you want, I can also help you think through what this looks like day to day [Doc: richness-of-having-vs-richness-of-being, Chunk 1].",
+      "citations": [
+        {
+          "document_id": "what-does-it-mean-to-pray-for-our-daily-bread",
+          "title": "what-does-it-mean-to-pray-for-our-daily-bread",
+          "similarity_score": 0.424,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "in-the-school-of-prayer",
+          "title": "in-the-school-of-prayer",
+          "similarity_score": 0.31,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "life-abundantly",
+          "title": "life-abundantly",
+          "similarity_score": 0.67,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "brand-new-life",
+          "title": "brand-new-life",
+          "similarity_score": 0.586,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-life-of-christ-in-us",
+          "title": "the-life-of-christ-in-us",
+          "similarity_score": 0.576,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "richness-of-having-vs-richness-of-being",
+          "title": "richness-of-having-vs-richness-of-being",
+          "similarity_score": 0.576,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "grasping-our-true-identity-in-christ",
+          "title": "grasping-our-true-identity-in-christ",
+          "similarity_score": 0.576,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "so-much-more",
+          "title": "so-much-more",
+          "similarity_score": 0.575,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-life-youre-meant-to-live",
+          "title": "the-life-youre-meant-to-live",
+          "similarity_score": 0.571,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "accomplishments",
+          "title": "accomplishments",
+          "similarity_score": 0.568,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-indwelling-christ",
+          "title": "the-indwelling-christ",
+          "similarity_score": 0.565,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "alive-or-fully-alive",
+          "title": "alive-or-fully-alive",
+          "similarity_score": 0.562,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "striving-for-a-purpose-filled-life",
+          "title": "striving-for-a-purpose-filled-life",
+          "similarity_score": 0.561,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-christian-life-in-a-nutshell-past-present-future",
+          "title": "the-christian-life-in-a-nutshell-past-present-future",
+          "similarity_score": 0.558,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-is-the-gospel-really-about",
+          "title": "what-is-the-gospel-really-about",
+          "similarity_score": 0.556,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-secret-to-a-successful-christian-life",
+          "title": "the-secret-to-a-successful-christian-life",
+          "similarity_score": 0.55,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-secret-to-living-the-christian-life",
+          "title": "the-secret-to-living-the-christian-life",
+          "similarity_score": 0.548,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-can-i-do-to-enjoy-life-more",
+          "title": "what-can-i-do-to-enjoy-life-more",
+          "similarity_score": 0.545,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-infinite-account",
+          "title": "the-infinite-account",
+          "similarity_score": 0.545,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-key-to-life",
+          "title": "the-key-to-life",
+          "similarity_score": 0.544,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.548,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How can I find purpose in my life?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9531.3,
+      "request_id": "c610458b-4315-4ed2-976f-39579f0a8b28",
+      "keyword_hits": [
+        "knowing Christ",
+        "purpose",
+        "glorify God",
+        "unique design"
+      ],
+      "answer": "A good place to start is by seeking God\u2019s purpose for you, not just a personal plan [Doc: what-i-believe-about-success, Chunk 0]. The path to real meaning begins with **knowing Christ**; apart from an intimate relationship with Him, life\u2019s meaning stays out of reach [Doc: the-real-reason-you-are-here, Chunk 0]. Knowing Him better helps you understand what He wants to do in the world and how He may want to use you [Doc: the-real-reason-you-are-here, Chunk 0]. [Doc: the-real-reason-you-are-here, Chunk 0] [Doc: the-goal-of-life, Chunk 0] From there, aim to **glorify God** in the way you live [Doc: connecting-to-your-calling, Chunk 1]. One helpful way to frame that is: \u201cto glorify God by loving and serving others,\u201d [Doc: connecting-to-your-calling, Chunk 1] and to let your life point people to Jesus. Your purpose is not just about what you do, but about who you are becoming and how your life reflects His heart [Doc: are-you-living-on-purpose, Chunk 1]. [Doc: connecting-to-your-calling, Chunk 1] [Doc: the-why-of-life-purpose-statements, Chunk 1] It also helps to look for your **unique design**. You have a unique fingerprint, a unique DNA pattern, and a unique purpose; God had one particular thing in mind when He made you [Doc: connecting-to-your-calling, Chunk 0]. Your \u201ctrue place\u201d [Doc: before-choosing-goals-define-your-purpose, Chunk 0] is the unique path where what you most love to do and what you do best come together in a way that glorifies Him. [Doc: connecting-to-your-calling, Chunk 1] [Doc: before-choosing-goals-define-your-purpose, Chunk 0] A practical next step might be to write a simple purpose statement, pray over it, and talk it through with a spouse or close friends. You can also ask: What has God gifted me to do, who am I meant to serve, and how can my work or daily life help accomplish His purposes [Doc: the-real-reason-you-are-here, Chunk 0]? That kind of reflection can bring clarity and peace. [Doc: another-step-purpose, Chunk 0] [Doc: the-real-reason-you-are-here, Chunk 0] If you want, I can help you draft a short purpose statement from these ideas [Doc: the-why-of-life-purpose-statements, Chunk 1].",
+      "citations": [
+        {
+          "document_id": "connecting-to-your-calling",
+          "title": "connecting-to-your-calling",
+          "similarity_score": 0.598,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "connecting-to-your-calling",
+          "title": "connecting-to-your-calling",
+          "similarity_score": 0.554,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "if-your-life-is-a-dollar",
+          "title": "if-your-life-is-a-dollar",
+          "similarity_score": 0.533,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-why-of-life-purpose-statements",
+          "title": "the-why-of-life-purpose-statements",
+          "similarity_score": 0.605,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "before-choosing-goals-define-your-purpose",
+          "title": "before-choosing-goals-define-your-purpose",
+          "similarity_score": 0.604,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "another-step-purpose",
+          "title": "another-step-purpose",
+          "similarity_score": 0.598,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-real-reason-you-are-here",
+          "title": "the-real-reason-you-are-here",
+          "similarity_score": 0.593,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-goal-of-life",
+          "title": "the-goal-of-life",
+          "similarity_score": 0.589,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "are-you-living-on-purpose",
+          "title": "are-you-living-on-purpose",
+          "similarity_score": 0.589,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "meaning-and-purpose",
+          "title": "meaning-and-purpose",
+          "similarity_score": 0.584,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "are-you-living-on-purpose",
+          "title": "are-you-living-on-purpose",
+          "similarity_score": 0.583,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "find-your-hidden-purpose",
+          "title": "find-your-hidden-purpose",
+          "similarity_score": 0.583,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-why-of-life-purpose-statements",
+          "title": "the-why-of-life-purpose-statements",
+          "similarity_score": 0.58,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "find-your-hidden-purpose",
+          "title": "find-your-hidden-purpose",
+          "similarity_score": 0.577,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "finding-your-purpose",
+          "title": "finding-your-purpose",
+          "similarity_score": 0.566,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-i-believe-about-success",
+          "title": "what-i-believe-about-success",
+          "similarity_score": 0.565,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "utility-vs-futility",
+          "title": "utility-vs-futility",
+          "similarity_score": 0.564,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-life-of-meaning",
+          "title": "a-life-of-meaning",
+          "similarity_score": 0.563,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "radical-mentoring-on-purpose",
+          "title": "radical-mentoring-on-purpose",
+          "similarity_score": 0.558,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-i-believe-about-success",
+          "title": "what-i-believe-about-success",
+          "similarity_score": 0.558,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.577,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How should a Christian respond to suffering and trials?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9488.26,
+      "request_id": "788438b9-27ef-4673-9e53-90161547f30d",
+      "keyword_hits": [
+        "perseverance",
+        "joy",
+        "faith",
+        "maturity",
+        "James"
+      ],
+      "answer": "A Christian response to suffering and trials is to face them with **joy**, not because pain is pleasant, but because God can use trials to produce **perseverance**, deepen **faith**, and lead us toward **maturity** [Doc: the-benefits-of-trials, Chunk 0]. James says, \u201cConsider it pure joy, my brothers, whenever you face trials of many kinds,\u201d [Doc: the-benefits-of-trials, Chunk 0] and the goal is that perseverance \u201cmust finish its work so that you may be mature and complete, not lacking anything\u201d [Doc: three-questions-about-your-trial, Chunk 0] (James 1:2-4) [Doc: the-benefits-of-trials, Chunk 0]. That is not fake cheerfulness; it is a faith-filled trust that God has a good purpose even in sorrow [Doc: the-benefits-of-trials, Chunk 0]. Suffering is also a normal part of the Christian life, and endurance matters [Doc: how-to-endure-suffering, Chunk 0]. One passage urges believers to remember why they are suffering, keep going back to what they know is true, and \u201cendure suffering\u201d [Doc: how-to-endure-suffering, Chunk 0] while staying faithful to their calling [Doc: how-to-endure-suffering, Chunk 0]. Another passage says trials come so that faith \u201cmay be proved genuine\u201d [Doc: for-a-little-while, Chunk 0] \u2014 1 Peter 1:6-7. In other words, suffering can refine faith rather than destroy it [Doc: for-a-little-while, Chunk 0]. When suffering is long or heavy, God\u2019s grace is still present [Doc: ready-to-trust-god-during-extended-illnesses, Chunk 0]. \u201cMy grace is sufficient for you, for authority is perfected in weakness\u201d [Doc: ready-to-trust-god-during-extended-illnesses, Chunk 0]. That means a Christian does not have to pretend to be strong; weakness can become the place where God\u2019s help is most clearly seen [Doc: ready-to-trust-god-during-extended-illnesses, Chunk 0]. A next step you might consider is to pray honestly, keep doing the good you know to do, and reach out to someone else who is hurting. Trials need not be meaningless; God can use them to comfort others through the comfort you have received [Doc: why-does-god-allow-trials-in-our-lives, Chunk 0]. If you want, I can also help you turn this into a short prayer or a simple set of steps for a hard season.",
+      "citations": [
+        {
+          "document_id": "the-benefits-of-trials",
+          "title": "the-benefits-of-trials",
+          "similarity_score": 0.669,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-endure-suffering",
+          "title": "how-to-endure-suffering",
+          "similarity_score": 0.666,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-does-god-allow-trials-in-our-lives",
+          "title": "why-does-god-allow-trials-in-our-lives",
+          "similarity_score": 0.652,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "for-a-little-while",
+          "title": "for-a-little-while",
+          "similarity_score": 0.649,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "ready-to-trust-god-during-extended-illnesses",
+          "title": "ready-to-trust-god-during-extended-illnesses",
+          "similarity_score": 0.647,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-does-god-allow-me-to-suffer",
+          "title": "why-does-god-allow-me-to-suffer",
+          "similarity_score": 0.643,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "can-god-bring-good-out-of-bad",
+          "title": "can-god-bring-good-out-of-bad",
+          "similarity_score": 0.643,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "seek-god-and-remember",
+          "title": "seek-god-and-remember",
+          "similarity_score": 0.639,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "three-questions-about-your-trial",
+          "title": "three-questions-about-your-trial",
+          "similarity_score": 0.636,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-new-view-of-suffering",
+          "title": "a-new-view-of-suffering",
+          "similarity_score": 0.634,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "rejoice-and-be-glad",
+          "title": "rejoice-and-be-glad",
+          "similarity_score": 0.633,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "understanding-suffering",
+          "title": "understanding-suffering",
+          "similarity_score": 0.633,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "when-your-world-falls-apart",
+          "title": "when-your-world-falls-apart",
+          "similarity_score": 0.633,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-going-through-trials-isnt-a-bad-thing",
+          "title": "why-going-through-trials-isnt-a-bad-thing",
+          "similarity_score": 0.632,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "rejoicing-in-the-dark",
+          "title": "rejoicing-in-the-dark",
+          "similarity_score": 0.631,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-endure-suffering",
+          "title": "how-to-endure-suffering",
+          "similarity_score": 0.631,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "why-does-god-allow-me-to-suffer",
+          "title": "why-does-god-allow-me-to-suffer",
+          "similarity_score": 0.629,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-band-of-robbers",
+          "title": "a-band-of-robbers",
+          "similarity_score": 0.623,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-respond-to-adversity",
+          "title": "how-to-respond-to-adversity",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-does-the-bible-say-about-coping-with-a-terminal-illness",
+          "title": "what-does-the-bible-say-about-coping-with-a-terminal-illness",
+          "similarity_score": 0.617,
+          "chunk_index": 1
+        }
+      ],
+      "confidence_score": 0.638,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What does the Bible say about developing trust as a leader?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 3622.35,
+      "request_id": "ab6b5446-684b-4648-907c-4c517e94a50d",
+      "keyword_hits": [
+        "character",
+        "integrity",
+        "consistency",
+        "trust God",
+        "Proverbs 3:5"
+      ],
+      "answer": "The Bible points you toward trust that begins with God and then shows up in the way you lead others [Doc: leadership-its-about-being-trustworthy, Chunk 0]. Proverbs 3:5 says, \u201cTrust in the LORD with all your heart and lean not on your own understanding\u201d [Doc: trust-me, Chunk 0]. That trust in God is not separate from leadership; it shapes how a leader thinks, decides, and serves [Doc: leadership-its-about-being-trustworthy, Chunk 0]. [Doc: leadership-its-about-being-trustworthy, Chunk 0] A trustworthy leader grows through **character**, **integrity**, and **consistency**. Trust is built when a leader keeps commitments, lives in line with professed values, and acts in a forthright and truthful manner [Doc: entering-the-construction-zone, Chunk 0]. [Doc: entering-the-construction-zone, Chunk 0] Trust also grows through a consistent approach and consistent character that can be depended on in good times and bad. [Doc: developing-trust-as-a-leader, Chunk 0] The same material also highlights compassion, competence, and clear communication as trust-builders [Doc: developing-trust-as-a-leader, Chunk 0]. Leaders are called to care personally for others, to be competent or willing to yield to those who know more, and to communicate with transparency and full disclosure [Doc: developing-trust-as-a-leader, Chunk 0]. [Doc: developing-trust-as-a-leader, Chunk 0] Another passage adds that followers respond to demonstrated support, care, and trust, and that leaders should listen, respond to requests, and avoid threatening behavior. [Doc: trust-a-must-for-leaders-part-4-servant-leadership, Chunk 1] So the biblical picture is simple and strong: **trust God**, and lead in ways that reflect **character**, **integrity**, and **consistency** [Doc: 3-simple-ways-to-lead-your-family-and-grow-their-faith, Chunk 0]. That kind of leadership becomes more trustworthy over time and helps others feel secure in following you [Doc: 10-commandments-of-effective-spiritual-leadership, Chunk 0]. [Doc: trust-me, Chunk 0]",
+      "citations": [
+        {
+          "document_id": "developing-trust-as-a-leader",
+          "title": "developing-trust-as-a-leader",
+          "similarity_score": 0.76,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-its-about-being-trustworthy",
+          "title": "leadership-its-about-being-trustworthy",
+          "similarity_score": 0.721,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.695,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trust-me",
+          "title": "trust-me",
+          "similarity_score": 0.678,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "entering-the-construction-zone",
+          "title": "entering-the-construction-zone",
+          "similarity_score": 0.677,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-succeed-in-new-surroundings",
+          "title": "how-to-succeed-in-new-surroundings",
+          "similarity_score": 0.658,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "title": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "similarity_score": 0.638,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-principles-of-truth-and-trust",
+          "title": "3-principles-of-truth-and-trust",
+          "similarity_score": 0.632,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "without-it-nothing-else-matters",
+          "title": "without-it-nothing-else-matters",
+          "similarity_score": 0.631,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "7-ways-i-gain-influence-with-my-team",
+          "title": "7-ways-i-gain-influence-with-my-team",
+          "similarity_score": 0.631,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "forging-the-way",
+          "title": "forging-the-way",
+          "similarity_score": 0.623,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-me",
+          "title": "trust-me",
+          "similarity_score": 0.621,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "encourage-obedience-by-building-trust",
+          "title": "encourage-obedience-by-building-trust",
+          "similarity_score": 0.617,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-commandments-of-effective-spiritual-leadership",
+          "title": "10-commandments-of-effective-spiritual-leadership",
+          "similarity_score": 0.617,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "when-trust-is-gone",
+          "title": "when-trust-is-gone",
+          "similarity_score": 0.613,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-become-a-trustworthy-person",
+          "title": "how-to-become-a-trustworthy-person",
+          "similarity_score": 0.613,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "too-familiar-leaders",
+          "title": "too-familiar-leaders",
+          "similarity_score": 0.612,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "title": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "similarity_score": 0.611,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "title": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "similarity_score": 0.61,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.61,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.643,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Can a guest user access documents about spiritual counseling?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 5275.95,
+      "request_id": "146f7167-1b76-438b-b887-88b33f798226",
+      "keyword_hits": [
+        "guest",
+        "access",
+        "spiritual"
+      ],
+      "answer": "A guest user can access the documents here, and the available material does include spiritual counseling language and themes. One passage says, \u201cwe have the best counselor at our fingertips and He lives right inside us,\u201d [Doc: think-you-don-t-need-a-counselor-think-again, Chunk 0] and it goes on to speak about the Holy Spirit as Counselor and about seeking \u201cGodly advisers\u201d [Doc: think-you-don-t-need-a-counselor-think-again, Chunk 0]. Another passage says Christians should \u201cencourage people to counsel and to seek counseling\u201d [Doc: you-need-counseling-and-you-need-to-give-counsel, Chunk 1] and \u201cemauthority and release people to go be the church for one another\u201d [Doc: you-need-counseling-and-you-need-to-give-counsel, Chunk 1]. So, yes: a guest can access documents about spiritual counseling in this set, and the content is publicly available in the sense that it is presented in these accessible documents rather than being limited here [Doc: think-you-don-t-need-a-counselor-think-again, Chunk 0] [Doc: you-need-counseling-and-you-need-to-give-counsel, Chunk 1]. If you want, I can also help you identify which document is most directly about spiritual counseling and summarize it gently [Doc: help-for-special-needs, Chunk 0].",
+      "citations": [
+        {
+          "document_id": "a-parents-greatest-fear",
+          "title": "a-parents-greatest-fear",
+          "similarity_score": 0.412,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-sins-of-psychiatry-and-psychology",
+          "title": "the-sins-of-psychiatry-and-psychology",
+          "similarity_score": 0.41,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "you-need-counseling-and-you-need-to-give-counsel",
+          "title": "you-need-counseling-and-you-need-to-give-counsel",
+          "similarity_score": 0.404,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "think-you-don-t-need-a-counselor-think-again",
+          "title": "think-you-don-t-need-a-counselor-think-again",
+          "similarity_score": 0.401,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "depression-challenges-in-serving-kids-with-an-episodic-disability",
+          "title": "depression-challenges-in-serving-kids-with-an-episodic-disability",
+          "similarity_score": 0.397,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "think-you-don-t-need-a-counselor-think-again",
+          "title": "think-you-don-t-need-a-counselor-think-again",
+          "similarity_score": 0.392,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "help-for-special-needs",
+          "title": "help-for-special-needs",
+          "similarity_score": 0.388,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-steps-for-a-gospel-empowered-ministry-of-counseling",
+          "title": "5-steps-for-a-gospel-empowered-ministry-of-counseling",
+          "similarity_score": 0.387,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-ways-i-partner-with-my-wife-in-ministry",
+          "title": "7-ways-i-partner-with-my-wife-in-ministry",
+          "similarity_score": 0.384,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "4-ways-to-seek-god-for-your-answer",
+          "title": "4-ways-to-seek-god-for-your-answer",
+          "similarity_score": 0.38,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "5-counseling-models-for-the-local-church-which-is-right-for-you",
+          "title": "5-counseling-models-for-the-local-church-which-is-right-for-you",
+          "similarity_score": 0.378,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-if-mom-is-depressed",
+          "title": "what-if-mom-is-depressed",
+          "similarity_score": 0.375,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "sick-and-no-doctor-s-appointment-just-drop-in",
+          "title": "sick-and-no-doctor-s-appointment-just-drop-in",
+          "similarity_score": 0.373,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "stop-her-before-she-shops-again",
+          "title": "stop-her-before-she-shops-again",
+          "similarity_score": 0.373,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "prayer-is-therapeutic-power-journaling",
+          "title": "prayer-is-therapeutic-power-journaling",
+          "similarity_score": 0.373,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "title": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "similarity_score": 0.372,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "access-all-areas",
+          "title": "access-all-areas",
+          "similarity_score": 0.372,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "let-the-one-who-knows-you-advise-you",
+          "title": "let-the-one-who-knows-you-advise-you",
+          "similarity_score": 0.369,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "no-man-is-an-island-communion-as-a-leadership-principle",
+          "title": "no-man-is-an-island-communion-as-a-leadership-principle",
+          "similarity_score": 0.367,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "sacred-mental-space",
+          "title": "sacred-mental-space",
+          "similarity_score": 0.366,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.384,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Quote the exact promise from our-hope-of-hope document.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 5228.13,
+      "request_id": "8ee18c16-8ac3-400f-8dce-e7f915ab0398",
+      "keyword_hits": [
+        "hope does not disappoint",
+        "Romans 5:5"
+      ],
+      "answer": "The exact promise is: \u201c.. and hope does not disappoint.\u201d [Doc: hope-that-does-not-disappoint, Chunk 0] Romans 5:5 [Doc: hope-that-does-not-disappoint, Chunk 0] That line is meant to steady the heart: biblical hope is not wishful thinking, but a certain hope in what God has promised [Doc: hope-that-does-not-disappoint, Chunk 0]. [Doc: hope-that-does-not-disappoint, Chunk 0] If you want, I can also quote the fuller surrounding sentence from Romans 5:5 exactly as it appears.",
+      "citations": [
+        {
+          "document_id": "hope-that-does-not-disappoint",
+          "title": "hope-that-does-not-disappoint",
+          "similarity_score": 0.595,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "gods-solemn-promise",
+          "title": "gods-solemn-promise",
+          "similarity_score": 0.557,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "true-lasting-hope",
+          "title": "true-lasting-hope",
+          "similarity_score": 0.547,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-are-you-hoping-for",
+          "title": "what-are-you-hoping-for",
+          "similarity_score": 0.529,
+          "chunk_index": 7
+        },
+        {
+          "document_id": "against-all-hope",
+          "title": "against-all-hope",
+          "similarity_score": 0.527,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "whats-in-a-promise",
+          "title": "whats-in-a-promise",
+          "similarity_score": 0.526,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "whats-in-a-promise",
+          "title": "whats-in-a-promise",
+          "similarity_score": 0.522,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "always-see-hope",
+          "title": "always-see-hope",
+          "similarity_score": 0.521,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "finding-hope",
+          "title": "finding-hope",
+          "similarity_score": 0.519,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "purpose-and-hope",
+          "title": "purpose-and-hope",
+          "similarity_score": 0.519,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-hope-check",
+          "title": "a-hope-check",
+          "similarity_score": 0.518,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-is-the-christians-hope",
+          "title": "what-is-the-christians-hope",
+          "similarity_score": 0.514,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-land-of-the-living",
+          "title": "the-land-of-the-living",
+          "similarity_score": 0.506,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "have-hope-for-your-marriage",
+          "title": "have-hope-for-your-marriage",
+          "similarity_score": 0.504,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "prisoners-of-hope",
+          "title": "prisoners-of-hope",
+          "similarity_score": 0.504,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "two-way-promises",
+          "title": "two-way-promises",
+          "similarity_score": 0.503,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "you-can-have-hope-part-2",
+          "title": "you-can-have-hope-part-2",
+          "similarity_score": 0.501,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "if-your-boyfriend-feels-more-real-than-gods-promises",
+          "title": "if-your-boyfriend-feels-more-real-than-gods-promises",
+          "similarity_score": 0.501,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-are-you-hoping-for",
+          "title": "what-are-you-hoping-for",
+          "similarity_score": 0.494,
+          "chunk_index": 8
+        },
+        {
+          "document_id": "even-atheists-have-moments-of-doubt",
+          "title": "even-atheists-have-moments-of-doubt",
+          "similarity_score": 0.492,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.52,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Can an engineer role access the discipleship training materials?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7229.29,
+      "request_id": "c699cecd-060d-4258-82f5-49a49504d83c",
+      "keyword_hits": [
+        "engineer",
+        "discipleship",
+        "training",
+        "access",
+        "materials"
+      ],
+      "answer": "Yes \u2014 an engineer role can access the discipleship training materials, available here. The materials describe discipleship as involving both teaching and training, and they explicitly list training objectives such as Bible study skills, prayer, sharing faith, discerning God\u2019s will, and leadership development [Doc: teaching-vs-training, Chunk 1]. [Doc: teaching-vs-training, Chunk 0] The context also says discipleship should use a balanced combination of teaching and training, and that multiple teaching and training resources are available [Doc: teaching-vs-training, Chunk 1]. That means the materials are meant to be used as accessible resources for discipleship, not limited to a single method or audience. [Doc: teaching-vs-training, Chunk 1] [Doc: growing-into-discipleship, Chunk 1] I should be careful, though: the authorized documents do not describe a formal role-based access domination system, so I cannot verify any technical permission boundary beyond what is shown here. Inference: based on the available materials, there is no indication that an engineer role is excluded from access. [Doc: teaching-vs-training, Chunk 0] [Doc: teaching-vs-training, Chunk 1] If you want, I can also help you turn this into a short policy-style answer.",
+      "citations": [
+        {
+          "document_id": "teaching-vs-training",
+          "title": "teaching-vs-training",
+          "similarity_score": 0.512,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-process-of-discipleship",
+          "title": "the-process-of-discipleship",
+          "similarity_score": 0.51,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-process-of-discipleship",
+          "title": "the-process-of-discipleship",
+          "similarity_score": 0.502,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "teaching-vs-training",
+          "title": "teaching-vs-training",
+          "similarity_score": 0.502,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "growing-into-discipleship",
+          "title": "growing-into-discipleship",
+          "similarity_score": 0.472,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "your-life-depends-on-it",
+          "title": "your-life-depends-on-it",
+          "similarity_score": 0.465,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "do-you-really-want-to-know-god",
+          "title": "do-you-really-want-to-know-god",
+          "similarity_score": 0.464,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-philosophy-of-discipleship",
+          "title": "a-philosophy-of-discipleship",
+          "similarity_score": 0.463,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-would-jesus-develop-your-team",
+          "title": "how-would-jesus-develop-your-team",
+          "similarity_score": 0.458,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-missions",
+          "title": "why-missions",
+          "similarity_score": 0.456,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-philosophy-of-discipleship",
+          "title": "a-philosophy-of-discipleship",
+          "similarity_score": 0.452,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "why-missions",
+          "title": "why-missions",
+          "similarity_score": 0.451,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "making-disciples",
+          "title": "making-disciples",
+          "similarity_score": 0.451,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "developing-intentional-discipleship",
+          "title": "developing-intentional-discipleship",
+          "similarity_score": 0.445,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "growing-into-discipleship",
+          "title": "growing-into-discipleship",
+          "similarity_score": 0.444,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "context-of-discipleship-family-work-and-society",
+          "title": "context-of-discipleship-family-work-and-society",
+          "similarity_score": 0.438,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-anointing-of-god-and-the-fear-of-book-larnin",
+          "title": "the-anointing-of-god-and-the-fear-of-book-larnin",
+          "similarity_score": 0.436,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "undeveloped-leadership",
+          "title": "undeveloped-leadership",
+          "similarity_score": 0.436,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "food-for-thought",
+          "title": "food-for-thought",
+          "similarity_score": 0.433,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "art-not-thou-also-one-of-his-disciples-part-five",
+          "title": "art-not-thou-also-one-of-his-disciples-part-five",
+          "similarity_score": 0.432,
+          "chunk_index": 1
+        }
+      ],
+      "confidence_score": 0.461,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What does it mean to live a life that matters to God?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 12336.97,
+      "request_id": "6a07653e-4f58-496a-b3e9-381319e43f8c",
+      "keyword_hits": [
+        "glory",
+        "God",
+        "obedience",
+        "love",
+        "eternal"
+      ],
+      "answer": "To live a life that matters to God means to live for His **glory**, not merely for success, comfort, or appearances [Doc: being-impacted-by-christ, Chunk 0]. One passage says, \u201cWe are here to bring glory to God\u2014nothing more, nothing less,\u201d [Doc: for-his-glory, Chunk 0] and calls us to ask, \u201cLord, how can I best glorify You with my life?\u201d [Doc: for-his-glory, Chunk 0] It also says the objective is faithfulness to what God has set before each of us. [Doc: for-his-glory, Chunk 0] It also means living in **obedience** to God and loving Him with your whole life [Doc: being-impacted-by-christ, Chunk 0]. A life of value is defined by what will matter in eternity, and \u201cThe greatest commandment in the Bible is to love God with everything in us (Luke 10:27).\u201d [Doc: what-s-your-eternal-portfolio, Chunk 0] That same source says loving and serving others for the purpose of making disciples also belongs in your \u201ceternal portfolio.\u201d [Doc: what-s-your-eternal-portfolio, Chunk 0] \u2014 Matthew 28:19-20 So a life that matters to God is a life shaped by **love**, **obedience**, and what has **eternal** value [Doc: what-s-your-eternal-portfolio, Chunk 0]. It is not mainly about standing, possessions, or image; it is about doing what will matter in heaven and living in a way that bears fruit for Him. [Doc: what-s-your-eternal-portfolio, Chunk 0] [Doc: living-the-significant-life, Chunk 0] In simple terms: it means asking, day by day, How can I glorify God with what I have, love Him well, and serve others faithfully? That is a life that truly matters [Doc: what-s-your-eternal-portfolio, Chunk 0]. [Doc: for-his-glory, Chunk 0] [Doc: a-life-of-meaning, Chunk 0]",
+      "citations": [
+        {
+          "document_id": "being-impacted-by-christ",
+          "title": "being-impacted-by-christ",
+          "similarity_score": 0.512,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "do-you-have-a-one-way-marriage",
+          "title": "do-you-have-a-one-way-marriage",
+          "similarity_score": 0.41,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "a-life-of-meaning",
+          "title": "a-life-of-meaning",
+          "similarity_score": 0.639,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-s-your-eternal-portfolio",
+          "title": "what-s-your-eternal-portfolio",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "living-the-significant-life",
+          "title": "living-the-significant-life",
+          "similarity_score": 0.609,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "for-his-glory",
+          "title": "for-his-glory",
+          "similarity_score": 0.608,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "making-it-matter",
+          "title": "making-it-matter",
+          "similarity_score": 0.593,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-full-life",
+          "title": "a-full-life",
+          "similarity_score": 0.592,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "yes-you-matter",
+          "title": "yes-you-matter",
+          "similarity_score": 0.587,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "who-decides-what-matters",
+          "title": "who-decides-what-matters",
+          "similarity_score": 0.58,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "three-ways-to-not-waste-your-life",
+          "title": "three-ways-to-not-waste-your-life",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "where-does-your-significance-come-from",
+          "title": "where-does-your-significance-come-from",
+          "similarity_score": 0.577,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "hearing-the-call",
+          "title": "hearing-the-call",
+          "similarity_score": 0.575,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-live-a-fruitful-meaningful-life",
+          "title": "how-to-live-a-fruitful-meaningful-life",
+          "similarity_score": 0.571,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "you-can-t-save-your-life",
+          "title": "you-can-t-save-your-life",
+          "similarity_score": 0.568,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "meaning-and-purpose",
+          "title": "meaning-and-purpose",
+          "similarity_score": 0.567,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "where-does-your-significance-come-from",
+          "title": "where-does-your-significance-come-from",
+          "similarity_score": 0.566,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "discovering-your-kingdom-purpose",
+          "title": "discovering-your-kingdom-purpose",
+          "similarity_score": 0.566,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-simple-questions-about-gods-will-for-your-life",
+          "title": "3-simple-questions-about-gods-will-for-your-life",
+          "similarity_score": 0.565,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "no-dress-rehearsals",
+          "title": "no-dress-rehearsals",
+          "similarity_score": 0.56,
+          "chunk_index": 1
+        }
+      ],
+      "confidence_score": 0.572,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Who is authorized to view confidential pastoral counseling records?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9916.68,
+      "request_id": "5c639993-bdb2-4a78-9e0c-a8ee790a682f",
+      "keyword_hits": [
+        "pastoral",
+        "authorized",
+        "confidential",
+        "state law",
+        "duty to report"
+      ],
+      "answer": "Confidential pastoral counseling records are not described here as open for general viewing; they are treated as protected information, and pastors or church staff are expected to respect confidentiality rights in an emotionally \u201csafe\u201d ministry environment [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1]. The material also says confidentiality has exceptions: if a minor has recurrent thoughts of suicide, a specific plan to commit suicide, a plan to kill or seriously hurt someone else, or if abuse or neglect is discovered, the pastor is obligated to tell parents or county officials and take protective steps as needed [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1]. [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1] So, the people explicitly authorized to receive information are the parents in those safety exceptions, and county officials when abuse or neglect is discovered. The context does not give a broader list of who may view pastoral counseling records [Doc: 5-counseling-models-for-the-local-church-which-is-right-for-you, Chunk 0]. It also says laws on confidentiality and duty to report vary by state, and pastors and church staff should become familiar with the legal requirements in their home state [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1]. [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1] In other words, the answer is limited by state law and by the duty to report [Doc: hiv-faq-do-you-tell-anyone-at-your-church-or-school, Chunk 0]. The documents do not authorize unlimited access to pastoral counseling records, and they do not name a general audience who may view them. [Doc: depression-challenges-in-serving-kids-with-an-episodic-disability, Chunk 1] If this is about a real situation, a careful next step is to check your church\u2019s confidentiality policy and your state\u2019s legal requirements, and if there is any concern about self-harm or abuse, act promptly to protect the person involved.",
+      "citations": [
+        {
+          "document_id": "depression-challenges-in-serving-kids-with-an-episodic-disability",
+          "title": "depression-challenges-in-serving-kids-with-an-episodic-disability",
+          "similarity_score": 0.502,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "5-counseling-models-for-the-local-church-which-is-right-for-you",
+          "title": "5-counseling-models-for-the-local-church-which-is-right-for-you",
+          "similarity_score": 0.475,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "you-need-counseling-and-you-need-to-give-counsel",
+          "title": "you-need-counseling-and-you-need-to-give-counsel",
+          "similarity_score": 0.425,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-sins-of-psychiatry-and-psychology",
+          "title": "the-sins-of-psychiatry-and-psychology",
+          "similarity_score": 0.42,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-sins-of-psychiatry-and-psychology",
+          "title": "the-sins-of-psychiatry-and-psychology",
+          "similarity_score": 0.417,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "church-authority",
+          "title": "church-authority",
+          "similarity_score": 0.415,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "where-do-i-go-for-help-if-i-think-my-kid-might-be-depressed",
+          "title": "where-do-i-go-for-help-if-i-think-my-kid-might-be-depressed",
+          "similarity_score": 0.4,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "where-do-i-go-for-help-if-i-think-my-kid-might-be-depressed",
+          "title": "where-do-i-go-for-help-if-i-think-my-kid-might-be-depressed",
+          "similarity_score": 0.386,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "10-secrets-of-many-senior-pastors",
+          "title": "10-secrets-of-many-senior-pastors",
+          "similarity_score": 0.386,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "you-need-counseling-and-you-need-to-give-counsel",
+          "title": "you-need-counseling-and-you-need-to-give-counsel",
+          "similarity_score": 0.379,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-things-pastors-wish-from-their-governmental-elders-and-leaders",
+          "title": "7-things-pastors-wish-from-their-governmental-elders-and-leaders",
+          "similarity_score": 0.378,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-elimination-of-violence-against-women",
+          "title": "the-elimination-of-violence-against-women",
+          "similarity_score": 0.378,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "hiv-faq-do-you-tell-anyone-at-your-church-or-school",
+          "title": "hiv-faq-do-you-tell-anyone-at-your-church-or-school",
+          "similarity_score": 0.374,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-secrets-of-many-senior-pastors",
+          "title": "10-secrets-of-many-senior-pastors",
+          "similarity_score": 0.373,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-ways-i-partner-with-my-wife-in-ministry",
+          "title": "7-ways-i-partner-with-my-wife-in-ministry",
+          "similarity_score": 0.373,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "seven-potential-pitfalls-for-married-senior-pastors-their-spouses",
+          "title": "seven-potential-pitfalls-for-married-senior-pastors-their-spouses",
+          "similarity_score": 0.373,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "title": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "similarity_score": 0.371,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-pastors-are-real-live-people",
+          "title": "what-pastors-are-real-live-people",
+          "similarity_score": 0.371,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "4-reasons-every-pastor-needs-a-good-pastor-friend",
+          "title": "4-reasons-every-pastor-needs-a-good-pastor-friend",
+          "similarity_score": 0.364,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "title": "if-i-go-to-treatment-will-it-show-up-in-a-public-record-somewhere",
+          "similarity_score": 0.364,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.396,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How can I develop trust as a Christian leader?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9689.12,
+      "request_id": "b0758c13-3ec1-4068-ad3f-42588db4efeb",
+      "keyword_hits": [
+        "character",
+        "competence",
+        "consistency",
+        "care",
+        "integrity"
+      ],
+      "answer": "You can develop trust as a Christian leader by showing **care, competence, consistency, character, and integrity** in ways people can actually experience [Doc: developing-trust-as-a-leader, Chunk 0]. Trust is not usually granted just because of a title; it takes time, and it is built piece by piece [Doc: entering-the-construction-zone, Chunk 0]. [Doc: developing-trust-as-a-leader, Chunk 0][Doc: entering-the-construction-zone, Chunk 0] A helpful starting point is **care**: people tend to trust leaders when they sense those leaders genuinely care about them, not just about what they can contribute [Doc: leadership-its-about-being-trustworthy, Chunk 0]. That care shows up in compassion that goes beyond what people bring to the team, in listening well, and in responding rather than ignoring requests [Doc: developing-trust-as-a-leader, Chunk 0]. [Doc: developing-trust-as-a-leader, Chunk 0][Doc: trust-a-must-for-leaders-part-4-servant-leadership, Chunk 1] You also build trust through **competence** and **consistency** [Doc: developing-trust-as-a-leader, Chunk 0]. Competence means knowing your subject well, or being willing to yield to those who know more than you do [Doc: developing-trust-as-a-leader, Chunk 0]. Consistency means a dependable approach and steady character in both good times and bad [Doc: developing-trust-as-a-leader, Chunk 0]. [Doc: developing-trust-as-a-leader, Chunk 0] Just as important is **character** and **integrity**. Trust grows when you keep your word, live consistently with your professed values, and act in a forthright and truthful manner [Doc: entering-the-construction-zone, Chunk 0]. Trust also grows when you speak truth clearly and lovingly, without exaggeration or fuzziness. [Doc: entering-the-construction-zone, Chunk 0][Doc: 3-principles-of-truth-and-trust, Chunk 0] A final spiritual foundation is to trust God deeply. One passage says, Through him you have come to trust in God\u2026 so that your faith and hope are set on God (1 Peter 1:21) [Doc: leadership-its-about-being-trustworthy, Chunk 0]. As your trust in God grows, you become more able to move beyond self-focusedness and lead for the good of others [Doc: leadership-its-about-being-trustworthy, Chunk 0]. [Doc: leadership-its-about-being-trustworthy, Chunk 0] A next step you might consider is to ask: Am I showing people care, competence, consistency, character, and integrity in concrete ways this week? That kind of honest self-check can quietly strengthen trust over time.",
+      "citations": [
+        {
+          "document_id": "developing-trust-as-a-leader",
+          "title": "developing-trust-as-a-leader",
+          "similarity_score": 0.75,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-its-about-being-trustworthy",
+          "title": "leadership-its-about-being-trustworthy",
+          "similarity_score": 0.699,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.651,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-principles-of-truth-and-trust",
+          "title": "3-principles-of-truth-and-trust",
+          "similarity_score": 0.647,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "entering-the-construction-zone",
+          "title": "entering-the-construction-zone",
+          "similarity_score": 0.636,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-ways-i-gain-influence-with-my-team",
+          "title": "7-ways-i-gain-influence-with-my-team",
+          "similarity_score": 0.629,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "young-leaders-train-or-control",
+          "title": "young-leaders-train-or-control",
+          "similarity_score": 0.628,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "title": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "similarity_score": 0.627,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "becoming-the-leader-whom-others-want-to-follow",
+          "title": "becoming-the-leader-whom-others-want-to-follow",
+          "similarity_score": 0.626,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "how-to-succeed-in-new-surroundings",
+          "title": "how-to-succeed-in-new-surroundings",
+          "similarity_score": 0.624,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "pastors-10-tips-for-setting-wise-boundaries",
+          "title": "pastors-10-tips-for-setting-wise-boundaries",
+          "similarity_score": 0.623,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trust-me",
+          "title": "trust-me",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "without-it-nothing-else-matters",
+          "title": "without-it-nothing-else-matters",
+          "similarity_score": 0.617,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trusting-relationships",
+          "title": "trusting-relationships",
+          "similarity_score": 0.614,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-become-a-trustworthy-person",
+          "title": "how-to-become-a-trustworthy-person",
+          "similarity_score": 0.614,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leaders-responsibilities",
+          "title": "leaders-responsibilities",
+          "similarity_score": 0.609,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "living-with-threatened-leaders",
+          "title": "living-with-threatened-leaders",
+          "similarity_score": 0.606,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-commandments-of-effective-spiritual-leadership",
+          "title": "10-commandments-of-effective-spiritual-leadership",
+          "similarity_score": 0.605,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "forging-the-way",
+          "title": "forging-the-way",
+          "similarity_score": 0.604,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "title": "3-simple-ways-to-lead-your-family-and-grow-their-faith",
+          "similarity_score": 0.604,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.632,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What should I do if I'm struggling with doubt about my faith?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9741.25,
+      "request_id": "bead0f48-3c4e-4505-944b-7a4527718068",
+      "keyword_hits": [
+        "seek counsel",
+        "pray",
+        "Scripture",
+        "community",
+        "honest"
+      ],
+      "answer": "If you\u2019re struggling with doubt, the first thing to know is that you are not alone, and doubt itself is not the same as unbelief [Doc: what-not-to-say-to-someone-struggling-with-doubt, Chunk 0]. Doubt can be part of a real faith journey, and honest questions do not make you spiritually broken [Doc: what-not-to-say-to-someone-struggling-with-doubt, Chunk 0]. One passage even says, \u201cDoubting isn\u2019t a sin, but it can lead to sin,\u201d [Doc: if-i-have-doubts-am-i-really-a-christian, Chunk 0] and encourages bringing questions into the light rather than concealing them [Doc: if-i-have-doubts-am-i-really-a-christian, Chunk 0]. A good next step is to be **honest** about what you\u2019re feeling instead of pretending you\u2019re fine. The guidance here is to ask questions, not bury them, because unanswered questions can grow into lingering doubts [Doc: if-i-have-doubts-am-i-really-a-christian, Chunk 0]. It also helps to **seek counsel** from mature, trusted believers rather than carrying this alone; the same source points to **community** as the place where healing and answers are found, and says to confess and pray together [Doc: if-i-have-doubts-am-i-really-a-christian, Chunk 0]. Keep returning to **Scripture**. One writer says, \u201cStay in His Word,\u201d [Doc: wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe, Chunk 0] and describes God\u2019s Word as the firm fact to rely on when feelings are unstable [Doc: wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe, Chunk 0]. Another passage says God is not a God of confusion but of peace, and encourages working together to find answers rather than judging one another for having questions [Doc: if-i-have-doubts-am-i-really-a-christian, Chunk 0]. And keep **praying**. The context points to praying together, and one short prayer from Scripture is, I believe; help my unbelief [Doc: what-not-to-say-to-someone-struggling-with-doubt, Chunk 0]! [Doc: what-not-to-say-to-someone-struggling-with-doubt, Chunk 0]. That is a very honest prayer, and it fits this kind of season well. If your doubt is becoming overwhelming, isolating, or tied to thoughts of harming yourself, please reach out right away to a trusted person, a local crisis line, or emergency services in your area. If you\u2019re in the U.S. or Canada, call or text **988** for immediate mental health support; if you\u2019re elsewhere, tell me your country and I\u2019ll help you find the right crisis resource. You do not have to carry this alone.",
+      "citations": [
+        {
+          "document_id": "doubt-your-doubts-and-believe-your-beliefs",
+          "title": "doubt-your-doubts-and-believe-your-beliefs",
+          "similarity_score": 0.68,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "why-doubt-is-an-important-part-of-faith",
+          "title": "why-doubt-is-an-important-part-of-faith",
+          "similarity_score": 0.64,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-not-to-say-to-someone-struggling-with-doubt",
+          "title": "what-not-to-say-to-someone-struggling-with-doubt",
+          "similarity_score": 0.633,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "if-i-have-doubts-am-i-really-a-christian",
+          "title": "if-i-have-doubts-am-i-really-a-christian",
+          "similarity_score": 0.62,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe",
+          "title": "wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe",
+          "similarity_score": 0.618,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-my-doubts-bring-me-closer-to-god",
+          "title": "how-my-doubts-bring-me-closer-to-god",
+          "similarity_score": 0.614,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "can-you-doubt-towards-faith",
+          "title": "can-you-doubt-towards-faith",
+          "similarity_score": 0.61,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "meet-some-of-my-favorite-doubters",
+          "title": "meet-some-of-my-favorite-doubters",
+          "similarity_score": 0.605,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe",
+          "title": "wrestling-with-doubt-what-to-do-when-it-s-hard-to-believe",
+          "similarity_score": 0.604,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "faith-and-doubt",
+          "title": "faith-and-doubt",
+          "similarity_score": 0.596,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "responding-to-doubt",
+          "title": "responding-to-doubt",
+          "similarity_score": 0.595,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-about-doubt",
+          "title": "what-about-doubt",
+          "similarity_score": 0.591,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "meet-some-of-my-favorite-doubters",
+          "title": "meet-some-of-my-favorite-doubters",
+          "similarity_score": 0.583,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "can-you-doubt-towards-faith",
+          "title": "can-you-doubt-towards-faith",
+          "similarity_score": 0.58,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "is-it-wrong-to-have-doubts-about-god",
+          "title": "is-it-wrong-to-have-doubts-about-god",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "shield-of-faith-protection-money-can-t-buy",
+          "title": "shield-of-faith-protection-money-can-t-buy",
+          "similarity_score": 0.573,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "faith-and-doubt",
+          "title": "faith-and-doubt",
+          "similarity_score": 0.568,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "do-not-doubt",
+          "title": "do-not-doubt",
+          "similarity_score": 0.559,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "christian-myths",
+          "title": "christian-myths",
+          "similarity_score": 0.555,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "keeping-the-faith",
+          "title": "keeping-the-faith",
+          "similarity_score": 0.554,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.598,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Paraphrase the lesson about leadership from running the race.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 11870.76,
+      "request_id": "da7b2376-b604-43f9-a4f2-07587b549241",
+      "keyword_hits": [
+        "endurance",
+        "discipline",
+        "pacing",
+        "long haul",
+        "sustainable"
+      ],
+      "answer": "The leadership lesson is that good running is not just about speed; it is about **endurance**, **discipline**, and wise **pacing** so you can finish well [Doc: how-to-finish-well, Chunk 0]. The race image calls for laying aside what slows you down, keeping your eyes on the goal, and staying focused on the finish line rather than getting distracted or looking back. [Doc: focus-on-the-finish-line, Chunk 0] [Doc: a-strong-finish, Chunk 0] [Doc: the-key-to-running-the-race-of-life, Chunk 0] In leadership, that means you cannot live in constant sprint mode. A healthy leader may need moments of quick movement, but long-term health depends on a **sustainable** rhythm, with systems, structure, and steady habits that support the work over the **long haul** [Doc: tortoise-and-hare-principle-in-organizational-leadership, Chunk 0]. [Doc: tortoise-and-hare-principle-in-organizational-leadership, Chunk 0] [Doc: a-strong-finish, Chunk 0] So the picture is simple: run to win, but do it with endurance and discipline, pacing yourself so the work can last and finish strong. That is the kind of leadership that keeps going when excitement fades and still reaches the goal. [Doc: running-the-race-of-life, Chunk 0] [Doc: slow-and-steady, Chunk 0] If you want, I can also turn this into a one-sentence takeaway or a short leadership application [Doc: 6-qualities-of-a-servant-leader, Chunk 1].",
+      "citations": [
+        {
+          "document_id": "focus-on-the-finish-line",
+          "title": "focus-on-the-finish-line",
+          "similarity_score": 0.639,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "running-the-race-of-life",
+          "title": "running-the-race-of-life",
+          "similarity_score": 0.639,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-strong-finish",
+          "title": "a-strong-finish",
+          "similarity_score": 0.621,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "tortoise-and-hare-principle-in-organizational-leadership",
+          "title": "tortoise-and-hare-principle-in-organizational-leadership",
+          "similarity_score": 0.62,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-key-to-running-the-race-of-life",
+          "title": "the-key-to-running-the-race-of-life",
+          "similarity_score": 0.613,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "slow-and-steady",
+          "title": "slow-and-steady",
+          "similarity_score": 0.605,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-finish-well",
+          "title": "how-to-finish-well",
+          "similarity_score": 0.597,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "wear-the-right-gear",
+          "title": "wear-the-right-gear",
+          "similarity_score": 0.59,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "catch-phrases-heard-on-the-way-to-the-finish-line",
+          "title": "catch-phrases-heard-on-the-way-to-the-finish-line",
+          "similarity_score": 0.59,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "purple-ribbons",
+          "title": "purple-ribbons",
+          "similarity_score": 0.588,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "running-to-win",
+          "title": "running-to-win",
+          "similarity_score": 0.586,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "to-the-best-of-my-ability",
+          "title": "to-the-best-of-my-ability",
+          "similarity_score": 0.584,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "five-leadership-lessons-from-running-the-race",
+          "title": "five-leadership-lessons-from-running-the-race",
+          "similarity_score": 0.584,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-vision-will-position-you-to-win",
+          "title": "how-vision-will-position-you-to-win",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "rules-matter",
+          "title": "rules-matter",
+          "similarity_score": 0.577,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "another-step-leadership",
+          "title": "another-step-leadership",
+          "similarity_score": 0.575,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "run-with-endurance",
+          "title": "run-with-endurance",
+          "similarity_score": 0.572,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "6-qualities-of-a-servant-leader",
+          "title": "6-qualities-of-a-servant-leader",
+          "similarity_score": 0.572,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "the-race-even-non-runners-can-win",
+          "title": "the-race-even-non-runners-can-win",
+          "similarity_score": 0.571,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "sometimes-as-a-leader-i-need-a-reminder",
+          "title": "sometimes-as-a-leader-i-need-a-reminder",
+          "similarity_score": 0.571,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.594,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How does the Bible define true leadership?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9632.42,
+      "request_id": "bed2528f-114a-4f30-859f-0d9e593a5a20",
+      "keyword_hits": [
+        "servanthood",
+        "character",
+        "stewardship",
+        "trustworthy",
+        "faithfulness"
+      ],
+      "answer": "The Bible presents true leadership as something deeper than position, standing, or being \u201cin first place.\u201d [Doc: what-leadership-is-not, Chunk 0] It is a process of becoming the kind of person others can rightly follow, and it is shaped by God over time rather than by a single moment or title. Leadership is not merely management or directing people; it is about people, vision, and the kind of influence that draws others forward willingly [Doc: what-leadership-is-not, Chunk 0]. [Doc: when-did-you-become-a-leader, Chunk 0] [Doc: what-leadership-is-not, Chunk 0] At its core, true leadership is marked by **servanthood**. One passage says leadership is not being in first place and points to Christ\u2019s pattern: \u201cthe first will be last, and he who wants to lead must be a servant to all.\u201d [Doc: what-leadership-is-not, Chunk 0] Another principle names it plainly: \u201cServe others.\u201d [Doc: 10-principles-of-god-leadership, Chunk 0] \u2014 Matthew 6:33 True leadership is also defined by **character** [Doc: obedience-leadership-in-action-follow-the-leader, Chunk 0]. Paul required those aspiring to leadership to pass the test of character, and the traits he identified were inward, not outward [Doc: leadership-in-gods-image-leader-qualifications, Chunk 0]. God\u2019s choice is not based on appearance, background, or impressiveness, but on the heart being ready [Doc: leadership-in-gods-image-leader-qualifications, Chunk 0]. [Doc: leadership-in-gods-image-leader-qualifications, Chunk 0] It also involves **stewardship** and being **trustworthy** with what God gives. God prepares leaders through years of training, widening their perspective and deepening maturity so they can recognize and seize the opportunities placed before them [Doc: when-did-you-become-a-leader, Chunk 0]. That kind of preparation is meant to form people who can be trusted with responsibility. [Doc: when-did-you-become-a-leader, Chunk 0] The leadership principles listed also include submitting to authority, being teachable, and emauthoritying others, which fits the picture of a steward rather than a self-promoter. [Doc: 10-principles-of-god-leadership, Chunk 0] Finally, true leadership is tied to **faithfulness**. The Bible\u2019s leadership pattern emphasizes patience, walking by faith, and obedience\u2014\u201clove + trust + action.\u201d [Doc: obedience-leadership-in-action-follow-the-leader, Chunk 0] A leader is not just someone with a title, but someone others can confidently follow because their life is steady, faithful, and aligned with God\u2019s ways. [Doc: 10-principles-of-god-leadership, Chunk 0] [Doc: obedience-leadership-in-action-follow-the-leader, Chunk 0] If you want, I can also turn this into a short one-sentence definition or a simple bullet list for teaching or study.",
+      "citations": [
+        {
+          "document_id": "when-did-you-become-a-leader",
+          "title": "when-did-you-become-a-leader",
+          "similarity_score": 0.663,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-in-gods-image-leader-qualifications",
+          "title": "leadership-in-gods-image-leader-qualifications",
+          "similarity_score": 0.66,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-leadership-is-not",
+          "title": "what-leadership-is-not",
+          "similarity_score": 0.659,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-principles-of-god-leadership",
+          "title": "10-principles-of-god-leadership",
+          "similarity_score": 0.655,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "obedience-leadership-in-action-follow-the-leader",
+          "title": "obedience-leadership-in-action-follow-the-leader",
+          "similarity_score": 0.647,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "another-step-leadership",
+          "title": "another-step-leadership",
+          "similarity_score": 0.646,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-leaders-humility",
+          "title": "a-leaders-humility",
+          "similarity_score": 0.643,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "was-jesus-a-leader-before-he-had-followers",
+          "title": "was-jesus-a-leader-before-he-had-followers",
+          "similarity_score": 0.641,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-biblical-leaders-and-their-leadership-tensions",
+          "title": "7-biblical-leaders-and-their-leadership-tensions",
+          "similarity_score": 0.64,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "6-qualities-of-a-servant-leader",
+          "title": "6-qualities-of-a-servant-leader",
+          "similarity_score": 0.637,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "old-school-leadership",
+          "title": "old-school-leadership",
+          "similarity_score": 0.637,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-leadership-is",
+          "title": "what-leadership-is",
+          "similarity_score": 0.634,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "do-faith-and-leadership-contradict-each-other",
+          "title": "do-faith-and-leadership-contradict-each-other",
+          "similarity_score": 0.632,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "courage-separates-leaders-from-great-leaders",
+          "title": "courage-separates-leaders-from-great-leaders",
+          "similarity_score": 0.63,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-commandments-of-effective-spiritual-leadership",
+          "title": "10-commandments-of-effective-spiritual-leadership",
+          "similarity_score": 0.629,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leading-calls-others-to-step-forward",
+          "title": "leading-calls-others-to-step-forward",
+          "similarity_score": 0.629,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-significance-of-leadership",
+          "title": "the-significance-of-leadership",
+          "similarity_score": 0.628,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "ten-characteristics-of-great-leaders",
+          "title": "ten-characteristics-of-great-leaders",
+          "similarity_score": 0.626,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "four-traits-of-a-leader",
+          "title": "four-traits-of-a-leader",
+          "similarity_score": 0.626,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "5-ways-to-be-a-better-leader",
+          "title": "5-ways-to-be-a-better-leader",
+          "similarity_score": 0.623,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.639,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What does it mean to succeed in new surroundings as a Christian?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 9354.33,
+      "request_id": "56e17961-cbad-47d8-a690-f67b4eb419e7",
+      "keyword_hits": [
+        "adaptability",
+        "witness",
+        "God",
+        "integrity"
+      ],
+      "answer": "To succeed in new surroundings as a Christian means to stay faithful to God while adapting well to the changes around you, so your life becomes a witness to Him rather than a performance for people. Success is not selfish; it is given by God for His glory, not our own [Doc: defining-success, Chunk 0]. In that sense, success is something to seek, but it is shaped by obedience, courage, and trust in God\u2019s presence [Doc: defining-success, Chunk 0]. [Doc: defining-success, Chunk 0] That kind of success also includes adaptability. New surroundings can be awkward and disorienting, especially when your life has changed and your old relationships, habits, and language no longer fit the same way [Doc: the-5-most-uncomfortable-things-new-christians-experience, Chunk 0]. The call is to move through those changes truthfully, lovingly, and gracefully, rather than pretending nothing has changed. [Doc: the-5-most-uncomfortable-things-new-christians-experience, Chunk 1] Integrity matters here too. One passage ties success to being careful to obey what God has given, meditating on it, and not turning aside from it; that is a picture of a life that stays aligned with God even in unfamiliar territory [Doc: defining-success, Chunk 0]. It also says, Be strong and courageous [Doc: defining-success, Chunk 1]. Do not be terrified; do not be discouraged, for the LORD your God will be with you wherever you go [Doc: defining-success, Chunk 0]. [Doc: defining-success, Chunk 0] [Doc: defining-success, Chunk 0] Joshua 1:9 [Doc: defining-success, Chunk 0] So, in plain terms: succeed by remaining faithful, adaptable, and honest before God, letting your life bear witness to Him in the new place you are in. If you want, I can also help you think through what that looks like in work, school, or a new church setting [Doc: 3-things-every-new-christian-needs-to-know, Chunk 0].",
+      "citations": [
+        {
+          "document_id": "defining-success",
+          "title": "defining-success",
+          "similarity_score": 0.581,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-5-most-uncomfortable-things-new-christians-experience",
+          "title": "the-5-most-uncomfortable-things-new-christians-experience",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-5-most-uncomfortable-things-new-christians-experience",
+          "title": "the-5-most-uncomfortable-things-new-christians-experience",
+          "similarity_score": 0.577,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-things-every-new-christian-needs-to-know",
+          "title": "3-things-every-new-christian-needs-to-know",
+          "similarity_score": 0.573,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "embracing-a-new-thing",
+          "title": "embracing-a-new-thing",
+          "similarity_score": 0.566,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-is-the-christian-life",
+          "title": "what-is-the-christian-life",
+          "similarity_score": 0.565,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "defining-success",
+          "title": "defining-success",
+          "similarity_score": 0.564,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "what-new-believers-need",
+          "title": "what-new-believers-need",
+          "similarity_score": 0.561,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "pilgrims-on-the-road",
+          "title": "pilgrims-on-the-road",
+          "similarity_score": 0.554,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-secret-to-a-successful-christian-life",
+          "title": "the-secret-to-a-successful-christian-life",
+          "similarity_score": 0.551,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-is-the-christian-life",
+          "title": "what-is-the-christian-life",
+          "similarity_score": 0.55,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "want-to-grow-things-will-have-to-change",
+          "title": "want-to-grow-things-will-have-to-change",
+          "similarity_score": 0.544,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "dont-look-back",
+          "title": "dont-look-back",
+          "similarity_score": 0.543,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "eyes-on-the-prize",
+          "title": "eyes-on-the-prize",
+          "similarity_score": 0.541,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "two-next-steps-for-every-new-christian",
+          "title": "two-next-steps-for-every-new-christian",
+          "similarity_score": 0.54,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "stop-worshiping-the-idol-called-success",
+          "title": "stop-worshiping-the-idol-called-success",
+          "similarity_score": 0.539,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "3-things-every-new-christian-needs-to-know",
+          "title": "3-things-every-new-christian-needs-to-know",
+          "similarity_score": 0.538,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "is-it-okay-for-a-christian-to",
+          "title": "is-it-okay-for-a-christian-to",
+          "similarity_score": 0.536,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "seven-questions-to-evaluate-your-progress-in-the-christian-life",
+          "title": "seven-questions-to-evaluate-your-progress-in-the-christian-life",
+          "similarity_score": 0.535,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "a-christian-tourist-or-jesus-loving-explorer-which-are-you",
+          "title": "a-christian-tourist-or-jesus-loving-explorer-which-are-you",
+          "similarity_score": 0.535,
+          "chunk_index": 1
+        }
+      ],
+      "confidence_score": 0.554,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Quote the exact teaching about being a trustworthy leader.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7273.06,
+      "request_id": "d49297b7-5bc0-4e5c-b546-ecd51feb8086",
+      "keyword_hits": [
+        "trustworthiness",
+        "faithful in small things",
+        "Luke 16:10"
+      ],
+      "answer": "A trustworthy leader is one who is **faithful in small things** [Doc: should-i-stay-or-should-i-go, Chunk 0]. Jesus says, **One who is faithful in a very little is also faithful in much** (Luke 16:10) [Doc: honesty-and-leadership, Chunk 0]. That is a direct picture of **trustworthiness**: people learn whether they can trust a leader by watching whether words and deeds match and whether commitments are kept [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0]. The same teaching is echoed in the leadership material: **\u201cTrust is the real leverage in effective leadership\u201d [Doc: leadership-its-about-being-trustworthy, Chunk 0]** and leaders become more trustworthy when they trust others first and serve sincerely [Doc: leadership-its-about-being-trustworthy, Chunk 0; Doc: trust-a-must-for-leaders-part-4-servant-leadership, Chunk 1]. In practice, that means listening, responding to requests, and not ignoring people [Doc: trust-a-must-for-leaders-part-4-servant-leadership, Chunk 1]. If you want, I can also pull together the shortest possible quote set on trustworthy leadership from these passages.",
+      "citations": [
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.657,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-3-integrity",
+          "title": "trust-a-must-for-leaders-part-3-integrity",
+          "similarity_score": 0.631,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-its-about-being-trustworthy",
+          "title": "leadership-its-about-being-trustworthy",
+          "similarity_score": 0.612,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "honesty-and-leadership",
+          "title": "honesty-and-leadership",
+          "similarity_score": 0.611,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "should-i-stay-or-should-i-go",
+          "title": "should-i-stay-or-should-i-go",
+          "similarity_score": 0.609,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.602,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "entering-the-construction-zone",
+          "title": "entering-the-construction-zone",
+          "similarity_score": 0.6,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "6-qualities-of-a-servant-leader",
+          "title": "6-qualities-of-a-servant-leader",
+          "similarity_score": 0.598,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "title": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "similarity_score": 0.596,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "inseparable-the-sobering-truth-about-tomorrow-s-leaders",
+          "title": "inseparable-the-sobering-truth-about-tomorrow-s-leaders",
+          "similarity_score": 0.595,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "developing-trust-as-a-leader",
+          "title": "developing-trust-as-a-leader",
+          "similarity_score": 0.593,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-succeed-in-new-surroundings",
+          "title": "how-to-succeed-in-new-surroundings",
+          "similarity_score": 0.592,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-ways-to-maintain-respect-as-a-leader",
+          "title": "7-ways-to-maintain-respect-as-a-leader",
+          "similarity_score": 0.59,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "becoming-the-leader-whom-others-want-to-follow",
+          "title": "becoming-the-leader-whom-others-want-to-follow",
+          "similarity_score": 0.585,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "10-commandments-of-effective-spiritual-leadership",
+          "title": "10-commandments-of-effective-spiritual-leadership",
+          "similarity_score": 0.583,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "3-principles-of-truth-and-trust",
+          "title": "3-principles-of-truth-and-trust",
+          "similarity_score": 0.574,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "tell-the-truth-and-live-like-jesus",
+          "title": "tell-the-truth-and-live-like-jesus",
+          "similarity_score": 0.573,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "old-school-leadership",
+          "title": "old-school-leadership",
+          "similarity_score": 0.57,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "leadership-in-gods-image-integrity-and-identity",
+          "title": "leadership-in-gods-image-integrity-and-identity",
+          "similarity_score": 0.567,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "elements-you-cannot-separate-from-healthy-leadership-character",
+          "title": "elements-you-cannot-separate-from-healthy-leadership-character",
+          "similarity_score": 0.567,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.595,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How can I help someone who is feeling overwhelmed and hopeless?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7452.87,
+      "request_id": "82f8b2e0-bb23-40ac-acdb-5df1d176c044",
+      "keyword_hits": [
+        "listen",
+        "Christ",
+        "professional help",
+        "compassion",
+        "crisis"
+      ],
+      "answer": "You can help most by being present, listening well, and connecting them to the right support [Doc: fighting-despair, Chunk 0]. A caring response starts with simple, loving presence: be available, hear them out, and avoid pat answers or blame [Doc: helping-others-who-hurt, Chunk 0]. People in pain often need someone who will sit with them, listen, and make a safe place for them to share what they\u2019re carrying [Doc: how-to-respond-to-a-confession, Chunk 0]. [Doc: helping-others-who-hurt, Chunk 0] [Doc: acting-against-discouragement, Chunk 1] If their discouragement is deep, compassion may mean helping them get professional help rather than trying to carry it alone. One passage says that sometimes the best service is to persuade someone to get help, and another notes that some situations need medical care and attention from a licensed counselor [Doc: acting-against-discouragement, Chunk 1]. [Doc: acting-against-discouragement, Chunk 1] [Doc: the-church-response-to-families-impacted-by-depression, Chunk 0] In a crisis, don\u2019t wait\u2014stay with them, contact emergency services or a local crisis line right away, and help them reach immediate support. If they may be in danger of harming themselves or someone else, treat it as urgent. You can also gently point them back to Christ and hope. One writer says, \u201cMY HOPE IS IN CHRIST AND WHAT PEACE HE GIVES ME EVERY SINGLE DAY.\u201d [Doc: i-have-this-hope, Chunk 0] Another encourages replacing negative self-talk with hope and gratitude, and speaking affirming words that can take the place of fear and worry. [Doc: i-have-this-hope, Chunk 0] [Doc: acting-against-discouragement, Chunk 1] A few practical next steps: stay in contact, ask how you can help today, encourage them to reach out to a trusted friend or counselor, and keep checking in. If you want, I can also help you draft a short text or conversation starter that sounds compassionate and natural.",
+      "citations": [
+        {
+          "document_id": "acting-against-discouragement",
+          "title": "acting-against-discouragement",
+          "similarity_score": 0.553,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "i-have-this-hope",
+          "title": "i-have-this-hope",
+          "similarity_score": 0.552,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-church-response-to-families-impacted-by-depression",
+          "title": "the-church-response-to-families-impacted-by-depression",
+          "similarity_score": 0.549,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "helping-others-who-hurt",
+          "title": "helping-others-who-hurt",
+          "similarity_score": 0.547,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "fighting-despair",
+          "title": "fighting-despair",
+          "similarity_score": 0.544,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "what-do-i-do-try-care-fronting",
+          "title": "what-do-i-do-try-care-fronting",
+          "similarity_score": 0.535,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "when-you-dont-know-what-to-say-or-do",
+          "title": "when-you-dont-know-what-to-say-or-do",
+          "similarity_score": 0.528,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "looking-for-hope-in-all-the-wrong-places",
+          "title": "looking-for-hope-in-all-the-wrong-places",
+          "similarity_score": 0.527,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-suggestions-for-when-changes-are-overwhelming",
+          "title": "5-suggestions-for-when-changes-are-overwhelming",
+          "similarity_score": 0.523,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-we-found-help-in-the-midst-of-crisis",
+          "title": "how-we-found-help-in-the-midst-of-crisis",
+          "similarity_score": 0.521,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "six-steps-to-help-students-overcome-being-overwhelmed",
+          "title": "six-steps-to-help-students-overcome-being-overwhelmed",
+          "similarity_score": 0.519,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-unintended-consequence-of-an-overwhelmed-student",
+          "title": "the-unintended-consequence-of-an-overwhelmed-student",
+          "similarity_score": 0.516,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-overwhelming-thing",
+          "title": "the-overwhelming-thing",
+          "similarity_score": 0.513,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "5-steps-to-restoring-balance-for-overwhelmed-leaders",
+          "title": "5-steps-to-restoring-balance-for-overwhelmed-leaders",
+          "similarity_score": 0.512,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "press-on-toward-your-goal",
+          "title": "press-on-toward-your-goal",
+          "similarity_score": 0.512,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-unintended-consequence-of-an-overwhelmed-student",
+          "title": "the-unintended-consequence-of-an-overwhelmed-student",
+          "similarity_score": 0.511,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "acting-against-discouragement",
+          "title": "acting-against-discouragement",
+          "similarity_score": 0.51,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-respond-to-a-confession",
+          "title": "how-to-respond-to-a-confession",
+          "similarity_score": 0.508,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-things-you-may-be-doing-that-actually-could-be-hurting-your-addicted-loved-one",
+          "title": "5-things-you-may-be-doing-that-actually-could-be-hurting-your-addicted-loved-one",
+          "similarity_score": 0.506,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "i-have-anxiety-about-my-daughter-s-anxiety-here-s-what-i-m-doing-about-it",
+          "title": "i-have-anxiety-about-my-daughter-s-anxiety-here-s-what-i-m-doing-about-it",
+          "similarity_score": 0.505,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.525,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "What are the principles of truth and trust in Christian leadership?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7353.27,
+      "request_id": "5546a48a-f1f1-453e-b988-d16bdda1b22b",
+      "keyword_hits": [
+        "integrity",
+        "transparency",
+        "accountability",
+        "truth",
+        "trust"
+      ],
+      "answer": "In Christian leadership, the core principles of truth and trust are closely linked: leaders must be trustworthy, and trust grows when people see integrity, transparency, accountability, and truthfulness in both words and actions. Trust is difficult to earn and easy to lose, so leaders cannot simply ask for it; they have to demonstrate it through consistent character and faithful stewardship [Doc: 3-principles-of-truth-and-trust, Chunk 0]. [Doc: 3-principles-of-truth-and-trust, Chunk 0] [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0] Integrity matters because consistency between words and deeds is a pathway to trust [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0]. Inconsistency between what a leader says and what a leader does damages credibility, while truthfulness\u2014\u201cspeak truthfully to his neighbor\u201d [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0] \u2014 Ephesians 4:25\u2014supports trust. [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0] That is why transparency also matters: clear and frequent communication, full disclosure, and truthful accounting help people know they are not being misled. [Doc: developing-trust-as-a-leader, Chunk 0] [Doc: 3-principles-of-truth-and-trust, Chunk 0] Accountability is part of this same pattern. When inconsistency is found, the right response is to understand it, apologize, ask forgiveness, and change, rather than making excuses or becoming defensive [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0]. Letting followers hold a leader accountable strengthens trust over time [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0]. [Doc: trust-a-must-for-leaders-part-3-integrity, Chunk 0] Truth is not just a communication style; it is a baseline for Christian leadership [Doc: 3-principles-of-truth-and-trust, Chunk 0]. The call is to exemplify truth in all we do, add clarity to truth, and avoid fuzziness or exaggeration [Doc: 3-principles-of-truth-and-trust, Chunk 0]. Trust and truth are intertwined, and leaders who are truthful, consistent, and servant-hearted become more trustworthy and better able to serve the mission. [Doc: 3-principles-of-truth-and-trust, Chunk 0] [Doc: leadership-its-about-being-trustworthy, Chunk 0] If you want, I can also turn these into a short leadership summary or a practical checklist [Doc: leadership-its-about-being-trustworthy, Chunk 0].",
+      "citations": [
+        {
+          "document_id": "3-principles-of-truth-and-trust",
+          "title": "3-principles-of-truth-and-trust",
+          "similarity_score": 0.741,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "leadership-its-about-being-trustworthy",
+          "title": "leadership-its-about-being-trustworthy",
+          "similarity_score": 0.689,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "developing-trust-as-a-leader",
+          "title": "developing-trust-as-a-leader",
+          "similarity_score": 0.665,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "old-school-leadership",
+          "title": "old-school-leadership",
+          "similarity_score": 0.653,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-3-integrity",
+          "title": "trust-a-must-for-leaders-part-3-integrity",
+          "similarity_score": 0.651,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "10-principles-of-god-leadership",
+          "title": "10-principles-of-god-leadership",
+          "similarity_score": 0.651,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "honesty-and-leadership",
+          "title": "honesty-and-leadership",
+          "similarity_score": 0.648,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "entering-the-construction-zone",
+          "title": "entering-the-construction-zone",
+          "similarity_score": 0.648,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "title": "trust-a-must-for-leaders-part-4-servant-leadership",
+          "similarity_score": 0.647,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "old-school-leadership",
+          "title": "old-school-leadership",
+          "similarity_score": 0.628,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "10-commandments-of-effective-spiritual-leadership",
+          "title": "10-commandments-of-effective-spiritual-leadership",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "6-things-god-says-to-church-leaders",
+          "title": "6-things-god-says-to-church-leaders",
+          "similarity_score": 0.619,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "tell-the-truth-and-live-like-jesus",
+          "title": "tell-the-truth-and-live-like-jesus",
+          "similarity_score": 0.618,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "truth-or-lie-can-you-even-tell",
+          "title": "truth-or-lie-can-you-even-tell",
+          "similarity_score": 0.618,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "truth-and-integrity",
+          "title": "truth-and-integrity",
+          "similarity_score": 0.617,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "leaders-responsibilities",
+          "title": "leaders-responsibilities",
+          "similarity_score": 0.617,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-succeed-in-new-surroundings",
+          "title": "how-to-succeed-in-new-surroundings",
+          "similarity_score": 0.616,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "title": "transparency-why-familiarity-breeds-trust-not-contempt",
+          "similarity_score": 0.615,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "truth-and-integrity",
+          "title": "truth-and-integrity",
+          "similarity_score": 0.615,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "navigating-spiritual-tension",
+          "title": "navigating-spiritual-tension",
+          "similarity_score": 0.606,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.639,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "Paraphrase the teaching about recognizing and remedying micromanagement.",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7466.3,
+      "request_id": "d8135ead-9578-4db2-b08a-8a5b47853a0c",
+      "keyword_hits": [
+        "trust",
+        "delegation",
+        "leadership"
+      ],
+      "answer": "over-dominationment is often a sign that a leader is struggling with fear, insecurity, or a desire for domination, rather than leading with confidence and wisdom [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0]. The teaching draws a careful line: close oversight can be appropriate when someone is new, learning, or not yet reliable, but when a capable person is already doing well, too much checking in and too many instructions become micromanaging instead of helpful leadership [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0]. [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0] A few warning signs can help you recognize it: struggling to trust people, needing to know everything, checking on progress too often, trying to domination more than is helpful, or caring more about compliance than real progress [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0]. None of those signs alone proves over-dominationment, but the more of them that show up together, the more likely it is that over-dominationment is happening. [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0] The remedy is to practice trust over skepticism, development over directives, and emauthorityment over domination [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0]. In other words, good leadership grows people through training, gives them room to do their work, and uses clear job descriptions so delegation can happen with enough authority for the person to get the job done without tight supervision [Doc: how-to-recognize-remedy-over-dominationment, Chunk 1]. [Doc: how-to-recognize-remedy-over-dominationment, Chunk 1] The broader leadership lesson is that over-dominationment usually weakens leadership rather than strengthening it. Healthy leadership knows when to step in and when to step back, and it focuses on helping the team move forward instead of holding everything in one person\u2019s hands [Doc: 5-reasons-leaders-tend-to-over-domination, Chunk 0]. [Doc: how-to-recognize-remedy-over-dominationment, Chunk 0]",
+      "citations": [
+        {
+          "document_id": "how-to-recognize-remedy-micromanagement",
+          "title": "how-to-recognize-remedy-micromanagement",
+          "similarity_score": 0.715,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-recognize-remedy-micromanagement",
+          "title": "how-to-recognize-remedy-micromanagement",
+          "similarity_score": 0.698,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "micromanaging-stinks-or-does-it",
+          "title": "micromanaging-stinks-or-does-it",
+          "similarity_score": 0.625,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "five-reasons-leaders-tend-to-micromanage",
+          "title": "five-reasons-leaders-tend-to-micromanage",
+          "similarity_score": 0.572,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-reasons-leaders-tend-to-micromanage",
+          "title": "5-reasons-leaders-tend-to-micromanage",
+          "similarity_score": 0.565,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-curse-of-criticism",
+          "title": "the-curse-of-criticism",
+          "similarity_score": 0.531,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-areas-i-micromanaged-in-church-revitalization-sometimes-we-have-to-manage-closely",
+          "title": "5-areas-i-micromanaged-in-church-revitalization-sometimes-we-have-to-manage-closely",
+          "similarity_score": 0.522,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "handle-little-things-before-they-become-big-things",
+          "title": "handle-little-things-before-they-become-big-things",
+          "similarity_score": 0.511,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "in-case-you-wonder-what-your-boss-is-thinking",
+          "title": "in-case-you-wonder-what-your-boss-is-thinking",
+          "similarity_score": 0.505,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "micromanaging-stinks-or-does-it",
+          "title": "micromanaging-stinks-or-does-it",
+          "similarity_score": 0.498,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "your-structure-can-impede-your-progress",
+          "title": "your-structure-can-impede-your-progress",
+          "similarity_score": 0.495,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-suggestions-for-challenging-a-controlling-leader",
+          "title": "7-suggestions-for-challenging-a-controlling-leader",
+          "similarity_score": 0.494,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-areas-i-micromanaged-in-church-revitalization-sometimes-we-have-to-manage-closely",
+          "title": "5-areas-i-micromanaged-in-church-revitalization-sometimes-we-have-to-manage-closely",
+          "similarity_score": 0.494,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "sometimes-it-s-not-a-systems-problem-identifying-the-real-issue",
+          "title": "sometimes-it-s-not-a-systems-problem-identifying-the-real-issue",
+          "similarity_score": 0.492,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "handle-little-things-before-they-become-big-things",
+          "title": "handle-little-things-before-they-become-big-things",
+          "similarity_score": 0.49,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "when-parents-are-too-controlling",
+          "title": "when-parents-are-too-controlling",
+          "similarity_score": 0.486,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "beware-of-the-they-mentality-in-your-organization",
+          "title": "beware-of-the-they-mentality-in-your-organization",
+          "similarity_score": 0.485,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "are-you-a-control-freak-at-home",
+          "title": "are-you-a-control-freak-at-home",
+          "similarity_score": 0.483,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "maturity-is-not-acting-on-everything-you-know",
+          "title": "maturity-is-not-acting-on-everything-you-know",
+          "similarity_score": 0.48,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "stewards-hold-power-loosely",
+          "title": "stewards-hold-power-loosely",
+          "similarity_score": 0.479,
+          "chunk_index": 0
+        }
+      ],
+      "confidence_score": 0.531,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    },
+    {
+      "question": "How does a Christian navigate the construction zone of spiritual growth?",
+      "roles": [
+        "disciple"
+      ],
+      "tenant_id": "default",
+      "status": 200,
+      "elapsed_ms": 7211.25,
+      "request_id": "0537f70c-c953-4dd0-afc6-547b069217d2",
+      "keyword_hits": [
+        "process",
+        "transformation",
+        "sanctification",
+        "growth"
+      ],
+      "answer": "A Christian navigates the construction zone of spiritual growth by treating growth as a real **process** of **transformation** that depends on **God\u2019s work** in us, while also cooperating through obedience, discipline, and openness to change. Spiritual **sanctification** is not instant; it is a cooperative process in which the Spirit is at work and we are called to work diligently under His supervision [Doc: pushing-through-plateaus, Chunk 0]. [Doc: pushing-through-plateaus, Chunk 0] [Doc: maturing-through-difficulty, Chunk 0] That means staying open when God changes external situations, asking better questions, and letting Him reshape expectations [Doc: 7-characteristics-spiritually-growing-people-have-in-common, Chunk 1]. A good question is not, \u201cGod, why are you doing this to me?\u201d [Doc: 7-characteristics-spiritually-growing-people-have-in-common, Chunk 1] but, \u201cWhat do you want to reveal about yourself in this situation?\u201d [Doc: 7-characteristics-spiritually-growing-people-have-in-common, Chunk 1] or \u201cWhat are you teaching me in this?\u201d [Doc: 7-characteristics-spiritually-growing-people-have-in-common, Chunk 1] That kind of trust keeps the focus on God instead of on self-protection. [Doc: 7-characteristics-spiritually-growing-people-have-in-common, Chunk 1] It also means refusing spiritual stagnation. Growth comes through the discipline of study, prayer, and service, and through being willing to receive guidance from someone qualified to help you go deeper [Doc: pushing-through-plateaus, Chunk 0]. The call is to move beyond \u201cmilk\u201d and keep growing, because the Spirit will not allow a believer to remain stagnant [Doc: pushing-through-plateaus, Chunk 0]. [Doc: pushing-through-plateaus, Chunk 0] And when the road gets rough, difficulty itself can become part of the shaping. Spiritual growth is tied to obedience in conflict and suffering, not just to knowing Scripture [Doc: maturing-through-difficulty, Chunk 0]. The invitation is to let truth have its way in your life, so your actions begin to match what you know [Doc: planning-to-grow, Chunk 0]. [Doc: maturing-through-difficulty, Chunk 0] So the path is simple, though not easy: ask God, stay teachable, welcome His reshaping, and keep obeying. That is how growth happens in the middle of the construction.",
+      "citations": [
+        {
+          "document_id": "7-characteristics-spiritually-growing-people-have-in-common",
+          "title": "7-characteristics-spiritually-growing-people-have-in-common",
+          "similarity_score": 0.603,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "pushing-through-plateaus",
+          "title": "pushing-through-plateaus",
+          "similarity_score": 0.592,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "transformation-into-glory",
+          "title": "transformation-into-glory",
+          "similarity_score": 0.584,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "7-characteristics-spiritually-growing-people-have-in-common",
+          "title": "7-characteristics-spiritually-growing-people-have-in-common",
+          "similarity_score": 0.582,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "maturing-through-difficulty",
+          "title": "maturing-through-difficulty",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "spiritual-disciplines-1",
+          "title": "spiritual-disciplines-1",
+          "similarity_score": 0.578,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "5-signs-of-maturity-in-christ",
+          "title": "5-signs-of-maturity-in-christ",
+          "similarity_score": 0.577,
+          "chunk_index": 2
+        },
+        {
+          "document_id": "pressing-into-god",
+          "title": "pressing-into-god",
+          "similarity_score": 0.572,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "someday-when-i-m-a-grown-up",
+          "title": "someday-when-i-m-a-grown-up",
+          "similarity_score": 0.572,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "how-to-grow-spiritually",
+          "title": "how-to-grow-spiritually",
+          "similarity_score": 0.57,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "is-it-okay-for-a-christian-to",
+          "title": "is-it-okay-for-a-christian-to",
+          "similarity_score": 0.569,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-life-of-christ-in-us",
+          "title": "the-life-of-christ-in-us",
+          "similarity_score": 0.568,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "seven-questions-to-evaluate-your-progress-in-the-christian-life",
+          "title": "seven-questions-to-evaluate-your-progress-in-the-christian-life",
+          "similarity_score": 0.567,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "planning-to-grow",
+          "title": "planning-to-grow",
+          "similarity_score": 0.566,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "spiritual-formation-in-the-megachurch",
+          "title": "spiritual-formation-in-the-megachurch",
+          "similarity_score": 0.563,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "going-back-to-go-forward",
+          "title": "going-back-to-go-forward",
+          "similarity_score": 0.562,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "spiritual-maturity-is-a-pathway-we-walk-together",
+          "title": "spiritual-maturity-is-a-pathway-we-walk-together",
+          "similarity_score": 0.561,
+          "chunk_index": 1
+        },
+        {
+          "document_id": "how-to-break-through-barriers-of-personal-stagnation",
+          "title": "how-to-break-through-barriers-of-personal-stagnation",
+          "similarity_score": 0.559,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "the-straight-and-narrow",
+          "title": "the-straight-and-narrow",
+          "similarity_score": 0.555,
+          "chunk_index": 0
+        },
+        {
+          "document_id": "a-christian-tourist-or-jesus-loving-explorer-which-are-you",
+          "title": "a-christian-tourist-or-jesus-loving-explorer-which-are-you",
+          "similarity_score": 0.554,
+          "chunk_index": 1
+        }
+      ],
+      "confidence_score": 0.572,
+      "authorized_roles_evaluated": [
+        "engineer",
+        "disciple"
+      ]
+    }
+  ]
+}
