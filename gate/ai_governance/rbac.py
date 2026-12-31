@@ -105,9 +105,9 @@ def sanitize_roles_for_prefilter(roles: Optional[List[str]]) -> List[str]:
     Delegates to :class:`RoleSanitizer` (strip/lowercase, drop over-length and
     non-identifier entries, order-preserving dedupe). Renamed from
     ``sanitize_roles_for_query`` to resolve the export-name collision with
-    :func:`quality_gate.access_control.sanitize_roles_for_query` (the
+    :func:`gate.access_control.sanitize_roles_for_query` (the
     allowlist-aware variant with different semantics); the top-level
-    ``quality_gate`` façade has always exported the access_control version.
+    ``gate`` façade has always exported the access_control version.
     """
     return RoleSanitizer().sanitize(roles)
 

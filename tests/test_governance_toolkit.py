@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from quality_gate import (
+from gate import (
     ApprovalToken,
     AuditLogger,
     PolicyBundle,
@@ -18,7 +18,7 @@ from quality_gate import (
     TokenCircuitBreaker,
     extract_otel_context,
 )
-from quality_gate.cli import main as cli_main
+from gate.cli import main as cli_main
 
 
 def test_role_policy_deny_by_default_and_allow() -> None:

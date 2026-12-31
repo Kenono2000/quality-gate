@@ -13,7 +13,7 @@ Covers:
 
 from __future__ import annotations
 
-from quality_gate.skill_scanner import (
+from gate.skill_scanner import (
     SkillManifestScanner,
     scan_skill_manifest,
     skill_scanner,

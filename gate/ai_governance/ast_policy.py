@@ -1,6 +1,6 @@
 """Reusable zero dynamic-execution AST scanner.
 
-Extends :mod:`quality_gate.ai_governance.validators` (baseline banned calls)
+Extends :mod:`gate.ai_governance.validators` (baseline banned calls)
 with RAG/agent-grade attribute-call bans and a structured :class:`PolicyResult`
 suitable for pre-commit hooks, CI/CD, and agent patch validation.
 
@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Sequence, Set
 
-from quality_gate.ai_governance.validators import (
+from gate.ai_governance.validators import (
     BANNED_ATTR_CALLS as BASE_BANNED_ATTR_CALLS,
 )
-from quality_gate.ai_governance.validators import (
+from gate.ai_governance.validators import (
     BANNED_CALLS as BASE_BANNED_CALLS,
 )
-from quality_gate.ai_governance.validators import (
+from gate.ai_governance.validators import (
     SKIP_DIRS,
 )
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from quality_gate import AutonomyMaturityEvaluator, FactoryReadinessReport
-from quality_gate.cli import main
+from gate import AutonomyMaturityEvaluator, FactoryReadinessReport
+from gate.cli import main
 
 
 def _scaffold_agent_ready_repo(root: Path) -> None:
@@ -33,11 +33,11 @@ def _scaffold_agent_ready_repo(root: Path) -> None:
     (root / "tests" / "test_demo.py").write_text(
         "def test_ok():\n    assert True\n", encoding="utf-8"
     )
-    (root / "quality_gate").mkdir()
-    (root / "quality_gate" / "audit.py").write_text(
+    (root / "gate").mkdir()
+    (root / "gate" / "audit.py").write_text(
         "TRACEPARENT = 'traceparent'\n", encoding="utf-8"
     )
-    (root / "quality_gate" / "guardrails.py").write_text(
+    (root / "gate" / "guardrails.py").write_text(
         "GUARDRAILS = True\n", encoding="utf-8"
     )
 

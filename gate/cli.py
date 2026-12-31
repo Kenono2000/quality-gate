@@ -10,10 +10,10 @@ import sys
 from pathlib import Path
 from typing import Dict, List
 
-from quality_gate.ai_governance.pipeline import format_governance_report, run_governance_gate
-from quality_gate.guardrails import PolicyBundle
-from quality_gate.maturity import AutonomyMaturityEvaluator
-from quality_gate.pipeline import (
+from gate.ai_governance.pipeline import format_governance_report, run_governance_gate
+from gate.guardrails import PolicyBundle
+from gate.maturity import AutonomyMaturityEvaluator
+from gate.pipeline import (
     QualityControlPipeline,
     ScopeGuard,
     build_attestation,

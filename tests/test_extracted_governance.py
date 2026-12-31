@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from quality_gate import (
+from gate import (
     AgentLoopGuard,
     GroundingGuardrail,
     RAGTriadEvaluator,

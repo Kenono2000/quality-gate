@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from quality_gate.standards_validator import (
+from gate.standards_validator import (
     validate_file,
     validate_markdown_standards,
     validate_sql_idempotency,
@@ -28,7 +28,7 @@ def test_sql_idempotency_flags_drop_and_missing_if_not_exists() -> None:
 
 
 def test_markdown_standards_passes_clean_markdown() -> None:
-    md = "# Title\nSee [guardrails](quality_gate/standards_validator.py).\n"
+    md = "# Title\nSee [guardrails](gate/standards_validator.py).\n"
     assert validate_markdown_standards(md) == []  # noqa: S101
 
 

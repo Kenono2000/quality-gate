@@ -1,5 +1,5 @@
 """Reusable test suite pinning the six architectural invariants for any
-project that adopts quality_gate.ai_governance.
+project that adopts gate.ai_governance.
 
 Covers:
   1. In-DB RBAC Pre-Filter (parameterized SQL, no inlined roles)
@@ -17,25 +17,25 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from quality_gate.ai_governance.ast_policy import scan_source
-from quality_gate.ai_governance.contracts import VectorSearchProvider
-from quality_gate.ai_governance.human_in_the_loop import (
+from gate.ai_governance.ast_policy import scan_source
+from gate.ai_governance.contracts import VectorSearchProvider
+from gate.ai_governance.human_in_the_loop import (
     InvestigationGuardrails,
     RemediationRequest,
     RunBudgets,
     fence_tool_output,
 )
-from quality_gate.ai_governance.prompt_injection import (
+from gate.ai_governance.prompt_injection import (
     PromptInjectionGuard,
     redact_pii,
     sanitize_untrusted_chunk,
     scan_text,
 )
-from quality_gate.ai_governance.rbac import (
+from gate.ai_governance.rbac import (
     build_allowed_roles_sql,
     sanitize_roles_for_prefilter,
 )
-from quality_gate.ai_governance.rules import (
+from gate.ai_governance.rules import (
     evaluate_rule,
     rule_adapter_satisfies_protocol,
     rule_empty_roles_short_circuit,
@@ -44,7 +44,7 @@ from quality_gate.ai_governance.rules import (
     rule_protocol_is_runtime_checkable,
     rule_search_is_coroutine,
 )
-from quality_gate.ai_governance.schemas import SearchRequest
+from gate.ai_governance.schemas import SearchRequest
 
 # ---------------------------------------------------------------------------
 # Fixture: downstream projects override this with their real adapters/models

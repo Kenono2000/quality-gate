@@ -37,7 +37,7 @@ quality-gate --maturity .                                        # score repo ac
 **Table 3.1 — Built-in static analysis, security hygiene, and supply-chain checks.**
 | Check | Scope |
 |---|---|
-| AST static analysis | `quality_gate.ai_governance.ast_policy` & `validators.py` (with `SKIP_DIRS` `os.walk` pruning) — blocks `eval`, `exec`, `compile`, `__import__`, `os.system`, `pickle`, unsafe `yaml.load`, and alias-import bypasses. |
+| AST static analysis | `gate.ai_governance.ast_policy` & `validators.py` (with `SKIP_DIRS` `os.walk` pruning) — blocks `eval`, `exec`, `compile`, `__import__`, `os.system`, `pickle`, unsafe `yaml.load`, and alias-import bypasses. |
 | Secrets and hygiene | Hardcoded credentials, merge-conflict markers, secret suppression (`SUPPRESS-001`). |
 | SQL and Compose safety | `COPY FROM PROGRAM`, exposed DB ports, hardcoded passwords. |
 | Supply chain | Flags compromised/vulnerable packages (e.g. `orjson<=3.13.0`, `langgraph` CVEs) across `uv.lock`, `requirements*.txt`, and `pyproject.toml`. |
@@ -80,7 +80,7 @@ actual_patch_sha256: "..."
 
 Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md).
 ## 6. Subsystems
-The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py` — a zero-LLM post-processing pipeline that uses `quality_gate.rag_guardrails` (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) to fix common answer defects and raise governance scores deterministically before falling back to regeneration.
+The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py` — a zero-LLM post-processing pipeline that uses `gate.rag_guardrails` (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) to fix common answer defects and raise governance scores deterministically before falling back to regeneration.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart LR
@@ -134,7 +134,7 @@ A repeatable, **one-layer-at-a-time** loop for progressively measuring and impro
 | **Hygiene and Safety** | Valid `[Doc, Chunk]` citations, no plumbing leaks, safe refusals? | Deterministic post-processing and output guardrails |
 
 ### 6.3 RAGTriadEvaluator Score Formulas
-How `RAGTriadEvaluator` (`quality_gate/rag_guardrails.py`) calculates each score (`0.0–1.0`):
+How `RAGTriadEvaluator` (`gate/rag_guardrails.py`) calculates each score (`0.0–1.0`):
 
 **Table 6.3 — Scoring formulas and rules for each RAG Triad metric.**
 | Score | Formula | Key rules |
@@ -146,7 +146,7 @@ How `RAGTriadEvaluator` (`quality_gate/rag_guardrails.py`) calculates each score
 
 **Composite score & thresholds:** `composite = (1.0 × CR + 1.5 × Faithfulness + 1.0 × AR + 1.0 × Shield) / 4.5` — **`PASS`** if `composite ≥ 0.70` and `faithfulness ≥ 0.70`; **`WARNING`** if both `≥ 0.45`; **`FAIL`** otherwise (or `shield < 0.30` in strict mode).
 ## 7. Maturity Scoring
-`AutonomyMaturityEvaluator` (`quality_gate/maturity.py`) audits any repository against the **Factory.ai Autonomy Maturity Model (AMM)** and returns a `FactoryReadinessReport` with a capped score (`0–100`), level (`L1–L5`), `is_agent_ready` flag, per-pillar breakdown, boolean signals, and next-level recommendations. Run it with `quality-gate --maturity .`.
+`AutonomyMaturityEvaluator` (`gate/maturity.py`) audits any repository against the **Factory.ai Autonomy Maturity Model (AMM)** and returns a `FactoryReadinessReport` with a capped score (`0–100`), level (`L1–L5`), `is_agent_ready` flag, per-pillar breakdown, boolean signals, and next-level recommendations. Run it with `quality-gate --maturity .`.
 
 **Table 7.1 — Autonomy Maturity Model pillars, maximum points, and audited signals.**
 | Pillar | Max pts | Signals checked |
@@ -156,7 +156,7 @@ How `RAGTriadEvaluator` (`quality_gate/rag_guardrails.py`) calculates each score
 | **Testing** | 14 | `tests/` directory (7), `test_*.py` modules present (7) |
 | **Documentation** | 12 | `AGENTS.md` (6), `README.md` (6) |
 | **Dev environment** | 12 | `.devcontainer/` (6), sandbox isolation or non-root `USER` in `Dockerfile` (6) |
-| **Code quality** | 12 | Modular package directory (`agent/`, `quality_gate/`, or `app/`, 12) |
+| **Code quality** | 12 | Modular package directory (`agent/`, `gate/`, or `app/`, 12) |
 | **Observability** | 14 | Structured logging (6), tracing (`traceparent`/`trace_id`/`opentelemetry`, 8) |
 | **Security & governance** | 24 | Secret scanning (6), STRIDE threat model (6), `guardrails.py` (6), `SECURITY.md` / Dependabot / CodeQL (6) |
 

@@ -119,12 +119,12 @@ class AutonomyMaturityEvaluator:
         signals["sandbox_isolation"] = devcontainer.is_dir() or non_root_user
 
         # Pillar 6: Code Quality
-        signals["modular_code"] = (root / "agent").is_dir() or (root / "quality_gate").is_dir() or (root / "app").is_dir()
+        signals["modular_code"] = (root / "agent").is_dir() or (root / "gate").is_dir() or (root / "app").is_dir()
 
         # Pillar 7: Debugging & Observability
         observability_paths = (
             root / "app" / "observability.py",
-            root / "quality_gate" / "audit.py",
+            root / "gate" / "audit.py",
             root / "agent" / "audit.py",
         )
         observability_text = "\n".join(cls._read_text(path) for path in observability_paths).lower()
@@ -157,7 +157,7 @@ class AutonomyMaturityEvaluator:
             any(path.exists() for path in threat_candidates)
             or "stride" in threat_text
         )
-        signals["guardrails_enforced"] = (root / "agent" / "guardrails.py").exists() or (root / "quality_gate" / "guardrails.py").exists()
+        signals["guardrails_enforced"] = (root / "agent" / "guardrails.py").exists() or (root / "gate" / "guardrails.py").exists()
         signals["low_security_exposure"] = (
             (root / "SECURITY.md").exists()
             or (root / ".github" / "dependabot.yml").exists()

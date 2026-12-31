@@ -15,7 +15,7 @@ python = ["ruff>=0.4.0"]
 dev = ["pytest>=8.0", "ruff>=0.4.0"]
 
 [project.scripts]
-quality-gate = "quality_gate.cli:main"
+quality-gate = "gate.cli:main"
 
 [tool.ruff]
 line-length = 100
@@ -26,7 +26,7 @@ select = ["E", "W", "F", "I", "B", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101", "S607", "F841", "F811", "E501"]
-"quality_gate/**/*.py" = ["E501", "S607"]
+"gate/**/*.py" = ["E501", "S607"]
 
 [tool.setuptools.packages.find]
-include = ["quality_gate*"]
+include = ["gate*"]

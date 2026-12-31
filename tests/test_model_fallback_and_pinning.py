@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from quality_gate import AuditLogger, FallbackDecision, PolicyBundle, RuntimeToolPEP
+from gate import AuditLogger, FallbackDecision, PolicyBundle, RuntimeToolPEP
 
 
 def test_fallback_decision_flags() -> None:

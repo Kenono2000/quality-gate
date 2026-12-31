@@ -19,7 +19,7 @@ Submodules:
 
 from __future__ import annotations
 
-from quality_gate.ai_governance.ast_policy import (
+from gate.ai_governance.ast_policy import (
     EXTENDED_BANNED_ATTR_CALLS,
     EXTENDED_BANNED_CALLS,
     LEGITIMATE_COMPILE_CONTEXTS,
@@ -27,14 +27,14 @@ from quality_gate.ai_governance.ast_policy import (
     PolicyResult,
     scan_source,
 )
-from quality_gate.ai_governance.ast_policy import (
+from gate.ai_governance.ast_policy import (
     scan_directory as ast_scan_directory,
 )
-from quality_gate.ai_governance.ast_policy import (
+from gate.ai_governance.ast_policy import (
     scan_file as ast_scan_file,
 )
-from quality_gate.ai_governance.contracts import VectorSearchProvider
-from quality_gate.ai_governance.human_in_the_loop import (
+from gate.ai_governance.contracts import VectorSearchProvider
+from gate.ai_governance.human_in_the_loop import (
     DEFAULT_APPROVED_CALLERS,
     DEFAULT_STEP_CAP,
     DEFAULT_TIME_BUDGET_SECONDS,
@@ -46,8 +46,8 @@ from quality_gate.ai_governance.human_in_the_loop import (
     RunBudgets,
     fence_tool_output,
 )
-from quality_gate.ai_governance.pipeline import run_governance_gate
-from quality_gate.ai_governance.prompt_injection import (
+from gate.ai_governance.pipeline import run_governance_gate
+from gate.ai_governance.prompt_injection import (
     DEFAULT_INJECTION_PATTERNS,
     DEFAULT_MODERATION_PATTERNS,
     DEFAULT_PII_PATTERNS,
@@ -58,13 +58,13 @@ from quality_gate.ai_governance.prompt_injection import (
     sanitize_untrusted_chunk,
     scan_text,
 )
-from quality_gate.ai_governance.rbac import (
+from gate.ai_governance.rbac import (
     RBACPreFilter,
     RoleSanitizer,
     build_allowed_roles_sql,
     sanitize_roles_for_prefilter,
 )
-from quality_gate.ai_governance.rules import (
+from gate.ai_governance.rules import (
     RULE_REGISTRY,
     evaluate_all,
     evaluate_rule,
@@ -75,13 +75,13 @@ from quality_gate.ai_governance.rules import (
     rule_protocol_is_runtime_checkable,
     rule_search_is_coroutine,
 )
-from quality_gate.ai_governance.schemas import (
+from gate.ai_governance.schemas import (
     SearchRequest,
     SearchResponse,
     SecureBaseModel,
     UserClaims,
 )
-from quality_gate.ai_governance.soc2_hipaa import (
+from gate.ai_governance.soc2_hipaa import (
     SOC2_HIPAA_RULE_REGISTRY,
     rule_audit_log_tamper_evidence,
     rule_external_webhook_target_security,
@@ -93,9 +93,9 @@ from quality_gate.ai_governance.soc2_hipaa import (
     rule_tls_enforced_for_external_endpoints,
     rule_unique_user_identification,
 )
-from quality_gate.ai_governance.soc2_hipaa import evaluate_all as evaluate_soc2_hipaa_all
-from quality_gate.ai_governance.soc2_hipaa import evaluate_rule as evaluate_soc2_hipaa_rule
-from quality_gate.ai_governance.validators import (
+from gate.ai_governance.soc2_hipaa import evaluate_all as evaluate_soc2_hipaa_all
+from gate.ai_governance.soc2_hipaa import evaluate_rule as evaluate_soc2_hipaa_rule
+from gate.ai_governance.validators import (
     BANNED_ATTR_CALLS,
     BANNED_CALLS,
     SKIP_DIRS,

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from quality_gate import (
+from gate import (
     AuditLogger,
     DependencySupplyChainScanner,
     PolicyBundle,
     RuntimeToolPEP,
     StaticPolicyScanner,
 )
-from quality_gate.governance import GovernancePipeline, UntrustedContentSanitizer
+from gate.governance import GovernancePipeline, UntrustedContentSanitizer
 
 
 def test_static_policy_scanner_and_manifest_block_orjson_and_compromised_mcp() -> None:
@@ -166,7 +166,7 @@ def test_audit_logger_records_nist_si_rmf_2_human_overrides(tmp_path: Path) -> N
 
 
 def test_mcp_stdio_oauth_csrf_langchain_deser_and_hmac_hitl() -> None:
-    from quality_gate import ApprovalToken, RolePolicy
+    from gate import ApprovalToken, RolePolicy
 
     # 1. CVE-2026-34070 / CVE-2026-44843: StaticPolicyScanner flags legacy prompt loader & allowed_objects='all'
     scanner = StaticPolicyScanner()
@@ -254,7 +254,7 @@ def test_mcp_stdio_oauth_csrf_langchain_deser_and_hmac_hitl() -> None:
 
 
 def test_dec_14_2026_delegated_agent_run_handoff_yaml_and_sql_compose_gates(tmp_path: Path) -> None:
-    from quality_gate.pipeline import QualityControlPipeline
+    from gate.pipeline import QualityControlPipeline
 
     # 1. CVE-2026-150777 / ASI05: StaticPolicyScanner blocks yaml.load without SafeLoader and os.popen
     scanner = StaticPolicyScanner()
@@ -342,7 +342,7 @@ def test_static_scanner_resolves_aliased_imports() -> None:
 
 
 def test_governance_json_rules_apply_disclaimer_pii_and_approval() -> None:
-    from quality_gate.governance import GovernancePipeline
+    from gate.governance import GovernancePipeline
 
     pipeline = GovernancePipeline()
     pipeline.load_context_rules("policies/medical_legal_rules.json")
@@ -364,8 +364,8 @@ def test_governance_json_rules_apply_disclaimer_pii_and_approval() -> None:
 
 
 def test_dec_15_2026_cbac_agent_identity_deeplink_toolbox_and_fatigue(tmp_path: Path) -> None:
-    from quality_gate import AgentIdentity, RolePolicy
-    from quality_gate.pipeline import QualityControlPipeline
+    from gate import AgentIdentity, RolePolicy
+    from gate.pipeline import QualityControlPipeline
 
     # 1. CVE-2026-115487: MCP tool auth override / UseClientOAuth=false blocked + genai-toolbox flagged
     assert RuntimeToolPEP.validate_mcp_tool_auth("cloud_sql_admin", use_client_oauth=False, is_privileged=True).passed is False
@@ -421,8 +421,8 @@ def test_dec_18_2026_pipeline_ast_host_body_jail_and_audit_hardening(tmp_path: P
 
     import pytest
 
-    from quality_gate import AgentIdentity, ApprovalToken, RolePolicy
-    from quality_gate.pipeline import QualityControlPipeline
+    from gate import AgentIdentity, ApprovalToken, RolePolicy
+    from gate.pipeline import QualityControlPipeline
 
     # 1. Pipeline invokes StaticPolicyScanner AST checks & JS-002 startsWith path prefix check
     pipeline = QualityControlPipeline(use_ruff=False)
@@ -546,10 +546,10 @@ def test_dec_18_2026_pipeline_ast_host_body_jail_and_audit_hardening(tmp_path: P
 def test_dec_19_2026_policy_enforcement_attestation_hitl_audit_rag_and_standards(tmp_path: Path) -> None:
     import pytest
 
-    from quality_gate import ApprovalToken, RolePolicy, claims_from_payload
-    from quality_gate.pipeline import QualityControlPipeline, build_attestation
-    from quality_gate.rag_guardrails import RAGTriadEvaluator
-    from quality_gate.standards_validator import validate_compose_security, validate_sql_security
+    from gate import ApprovalToken, RolePolicy, claims_from_payload
+    from gate.pipeline import QualityControlPipeline, build_attestation
+    from gate.rag_guardrails import RAGTriadEvaluator
+    from gate.standards_validator import validate_compose_security, validate_sql_security
 
     # 1. PolicyBundle strict int/float validation + high_risk_tools/prefixes/tainted enforcement in pre_tool_call
     with pytest.raises(ValueError, match="integer"):
@@ -731,7 +731,7 @@ def test_sarif_driver_version_from_package_metadata() -> None:
     the previously hardcoded stale '0.1.0'."""
     from importlib.metadata import version as pkg_version
 
-    from quality_gate.pipeline import Finding, QualityReport, Severity
+    from gate.pipeline import Finding, QualityReport, Severity
 
     report = QualityReport(
         passed=False,

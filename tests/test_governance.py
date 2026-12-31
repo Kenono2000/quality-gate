@@ -1,6 +1,6 @@
 """Tests for non-programming AI governance and safety guardrails."""
 
-from quality_gate.governance import (
+from gate.governance import (
     ContentModerationGate,
     DomainComplianceGuard,
     GovernancePipeline,

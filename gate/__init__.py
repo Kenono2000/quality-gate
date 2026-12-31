@@ -1,6 +1,6 @@
 """Centralized multi-language pre-commit and CI quality gate."""
 
-from quality_gate.access_control import (
+from gate.access_control import (
     AccessDecision,
     AgentIdentity,
     ApprovalToken,
@@ -9,7 +9,7 @@ from quality_gate.access_control import (
     claims_from_payload,
     sanitize_roles_for_query,
 )
-from quality_gate.ai_governance import (
+from gate.ai_governance import (
     DEFAULT_APPROVED_CALLERS,
     DEFAULT_STEP_CAP,
     DEFAULT_TIME_BUDGET_SECONDS,
@@ -45,8 +45,8 @@ from quality_gate.ai_governance import (
     scan_source,
     scan_text,
 )
-from quality_gate.audit import AuditEvent, AuditLogger, FallbackDecision, extract_otel_context
-from quality_gate.guardrails import (
+from gate.audit import AuditEvent, AuditLogger, FallbackDecision, extract_otel_context
+from gate.guardrails import (
     AgentLoopGuard,
     DependencySupplyChainScanner,
     GuardrailResult,
@@ -57,8 +57,8 @@ from quality_gate.guardrails import (
     TokenCircuitBreaker,
     truncate_tool_output,
 )
-from quality_gate.maturity import AutonomyMaturityEvaluator, FactoryReadinessReport
-from quality_gate.pipeline import (
+from gate.maturity import AutonomyMaturityEvaluator, FactoryReadinessReport
+from gate.pipeline import (
     Finding,
     QualityControlPipeline,
     QualityProofAttestation,
@@ -67,7 +67,7 @@ from quality_gate.pipeline import (
     Severity,
     build_attestation,
 )
-from quality_gate.rag_guardrails import (
+from gate.rag_guardrails import (
     GroundingGuardrail,
     RAGTriadEvaluator,
     RAGTriadScore,
@@ -75,7 +75,7 @@ from quality_gate.rag_guardrails import (
     extract_sentences,
     reorder_chunks_extremities,
 )
-from quality_gate.skill_scanner import (
+from gate.skill_scanner import (
     SkillFinding,
     SkillManifestScanner,
     scan_skill_directory,

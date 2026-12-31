@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Literal, Optional, Set, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from quality_gate.guardrails import TokenCircuitBreaker
+from gate.guardrails import TokenCircuitBreaker
 
 COMMON_STOPWORDS: Set[str] = {
     "a", "about", "above", "after", "again", "against", "all", "am", "an", "and", "any", "are",

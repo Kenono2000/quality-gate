@@ -9,10 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from quality_gate.ai_governance.contracts import VectorSearchProvider
-from quality_gate.ai_governance.rules import evaluate_all
-from quality_gate.ai_governance.soc2_hipaa import evaluate_all as evaluate_soc2_hipaa_all
-from quality_gate.ai_governance.validators import scan_directory
+from gate.ai_governance.contracts import VectorSearchProvider
+from gate.ai_governance.rules import evaluate_all
+from gate.ai_governance.soc2_hipaa import evaluate_all as evaluate_soc2_hipaa_all
+from gate.ai_governance.validators import scan_directory
 
 
 def run_governance_gate(
@@ -48,7 +48,7 @@ def run_governance_gate(
         Pydantic model instances to check for extra="forbid".
     protocol:
         Protocol class for isinstance checks. Defaults to
-        :class:`quality_gate.ai_governance.contracts.VectorSearchProvider`.
+        :class:`gate.ai_governance.contracts.VectorSearchProvider`.
     session_idle_seconds:
         Configured session idle timeout in seconds (SOC-2 CC6.1 /
         HIPAA 164.312(a)(2)(iii) automatic logoff).

@@ -1,4 +1,4 @@
-"""Tests for centralized multi-language quality_gate."""
+"""Tests for centralized multi-language gate."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from quality_gate.cli import git_diff_hunks, main
-from quality_gate.guardrails import PolicyBundle
-from quality_gate.pipeline import QualityControlPipeline, ScopeGuard
+from gate.cli import git_diff_hunks, main
+from gate.guardrails import PolicyBundle
+from gate.pipeline import QualityControlPipeline, ScopeGuard
 
 
 @pytest.fixture(scope="module")

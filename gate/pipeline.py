@@ -16,13 +16,13 @@ from os import cpu_count as os_cpu_count
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-from quality_gate.guardrails import (
+from gate.guardrails import (
     DependencySupplyChainScanner,
     PolicyBundle,
     StaticPolicyScanner,
 )
-from quality_gate.skill_scanner import scan_skill_manifest
-from quality_gate.standards_validator import validate_compose_security, validate_sql_security
+from gate.skill_scanner import scan_skill_manifest
+from gate.standards_validator import validate_compose_security, validate_sql_security
 
 try:  # pragma: no cover - environment-dependent metadata lookup
     from importlib.metadata import PackageNotFoundError
