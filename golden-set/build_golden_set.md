@@ -185,7 +185,7 @@ Each query in the golden test set must include the following fields:
 
 ### Step 5: Format as JSONL or CSV
 - Persist the test set in a machine-readable format (JSONL recommended for easy streaming).
-- Example filename: `.quality-gate/golden_test_set.jsonl`
+- Example filename: `golden-test-set/golden_test_set.json`
 
 Example JSONL format:
 ```
@@ -214,7 +214,7 @@ quality-gate can validate that the pipeline output does NOT contain forbidden co
 
 ```bash
 # Example: check that no plumbing text appears in any answer
-quality-gate --stdin --stdin-path .quality-gate/golden_test_set.jsonl \
+quality-gate --stdin --stdin-path golden-test-set/golden_test_set.json \
   --policy .quality-gate/policy.yaml \
   --check-forbidden
 ```
@@ -243,7 +243,7 @@ When a query consistently passes or fails, promote it:
 - [ ] Draft at least 20 queries across all 6 categories.
 - [ ] For each query, define `expected_source`, `required_facts`, and `forbidden` content.
 - [ ] Assign `rbac_role` and `sensitive` flags where applicable.
-- [ ] Format as JSONL (`golden_test_set.jsonl`).
+- [ ] Format as JSON (`golden_test_set.json`).
 - [ ] Run the pipeline against the set and capture baseline scores.
 - [ ] Use the rubric (§6.2 Table 6.2.b) to grade each output.
 - [ ] Promote confirmed failures as automated guardrail rules.

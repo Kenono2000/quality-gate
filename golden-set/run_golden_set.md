@@ -1,6 +1,6 @@
 # 🧪 Running the Golden Test Set with quality-gate
 
-This document explains how to use `D:\src\quality-gate\.quality-gate\golden_test_set.jsonl` with the quality-gate pipeline.
+This document explains how to use `golden-test-set/golden_test_set.json` with the quality-gate pipeline.
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ This document explains how to use `D:\src\quality-gate\.quality-gate\golden_test
 
 ## Step 1: Review the Golden Test Set
 
-The file `golden_test_set.jsonl` contains **40 queries** across all 6 categories:
+The file `golden_test_set.json` contains **40 queries** across all 6 categories:
 
 | Category | Count |
 |---|---|
@@ -35,9 +35,16 @@ The file `golden_test_set.jsonl` contains **40 queries** across all 6 categories
 
 Each line is a JSON object with: `query`, `category`, `expected_source`, `expected_chunk`, `required_facts`, `forbidden`, `acceptable_refusals`, `rbac_role`, `sensitive`.
 
-View the file:
+View the file (from `D:\src\quality-gate`):
+
+**PowerShell (pwsh):**
+```powershell
+Get-Content golden-test-set/golden_test_set.json -Head 5
+```
+
+**Git Bash / WSL / Linux:**
 ```bash
-head -n 5 .quality-gate/golden_test_set.jsonl
+head -n 5 golden-test-set/golden_test_set.json
 ```
 
 ---
@@ -63,8 +70,8 @@ def rag_answer(query: str, rbac_role: str | None = None, sensitive: bool = False
 
 
 def main():
-    input_file = Path(".quality-gate/golden_test_set.jsonl")
-    output_file = Path(".pytest_cache/golden_results.jsonl")
+    input_file = Path("golden-test-set/golden_test_set.json")
+    output_file = Path("golden-test-set/golden_results.json")
 
     if not input_file.exists():
         print(f"[error] {input_file} not found", file=sys.stderr)
@@ -105,10 +112,10 @@ if __name__ == "__main__":
 
 Run it:
 ```bash
-python run_golden_set.py
+python golden-test-set/run_golden_set.py
 ```
 
-This produces `.pytest_cache/golden_results.jsonl` with the original entry plus `pipeline_answer` for each query.
+This produces `golden-test-set/golden_results.json` with the original entry plus `pipeline_answer` for each query.
 
 ---
 
@@ -165,7 +172,7 @@ def score_entry(entry: dict) -> dict:
 
 
 def main():
-    input_file = Path(".pytest_cache/golden_results.jsonl")
+    input_file = Path("golden-test-set/golden_results.json")
     if not input_file.exists():
         print(f"[error] {input_file} not found. Run the golden set first.", file=sys.stderr)
         sys.exit(2)
@@ -201,7 +208,7 @@ if __name__ == "__main__":
 
 Run it:
 ```bash
-python score_golden_set.py
+python golden-test-set/score_golden_set.py
 ```
 
 ---
@@ -212,7 +219,7 @@ quality-gate can validate pipeline outputs for forbidden content using `--stdin`
 
 ```bash
 # Check a single answer file for forbidden content
-quality-gate --stdin --stdin-path .pytest_cache/golden_results.jsonl \
+quality-gate --stdin --stdin-path golden-test-set/golden_results.json \
   --policy .quality-gate/policy.yaml
 
 # Pre-commit style: run on staged changes
@@ -265,8 +272,8 @@ Per §6.2 Step 4, apply **one** targeted change and re-run the **entire** golden
 
 ```bash
 # After any change to embeddings, chunking, prompt, or guardrails
-python run_golden_set.py
-python score_golden_set.py
+python golden-test-set/run_golden_set.py
+python golden-test-set/score_golden_set.py
 quality-gate --staged --prove .pytest_cache/quality_proof.json
 ```
 
@@ -278,10 +285,10 @@ Compare pass rates before and after. Regressions in previously passing queries i
 
 | Command | Purpose |
 |---|---|
-| `head -n 5 .quality-gate/golden_test_set.jsonl` | Preview test set |
-| `python run_golden_set.py` | Run all 40 queries through RAG pipeline |
-| `python score_golden_set.py` | Score results and report pass/fail |
-| `quality-gate --stdin --stdin-path .pytest_cache/golden_results.jsonl` | quality-gate forbidden-content check |
+| `Get-Content golden-test-set/golden_test_set.json -Head 5` (pwsh) / `head -n 5 golden-test-set/golden_test_set.json` (bash) | Preview test set |
+| `python golden-test-set/run_golden_set.py` | Run all 40 queries through RAG pipeline |
+| `python golden-test-set/score_golden_set.py` | Score results and report pass/fail |
+| `quality-gate --stdin --stdin-path golden-test-set/golden_results.json` | quality-gate forbidden-content check |
 | `quality-gate --staged --prove .pytest_cache/quality_proof.json` | Pre-commit quality gate |
 | `pytest tests/test_golden_regression.py -q` | Run promoted regression tests |
 
@@ -291,9 +298,9 @@ Compare pass rates before and after. Regressions in previously passing queries i
 
 | Path | Purpose |
 |---|---|
-| `.quality-gate/golden_test_set.jsonl` | 40-query golden test set |
-| `.quality-gate/run_golden_test_set.md` | This runner guide |
-| `run_golden_set.py` | (You create) Pipeline runner |
-| `score_golden_set.py` | (You create) Scoring script |
-| `.pytest_cache/golden_results.jsonl` | (Generated) Pipeline outputs |
+| `golden-test-set/golden_test_set.json` | 40-query golden test set |
+| `golden-test-set/run_golden_test_set.md` | This runner guide |
+| `golden-test-set/run_golden_set.py` | Pipeline runner (created) |
+| `golden-test-set/score_golden_set.py` | Scoring script (created) |
+| `golden-test-set/golden_results.json` | (Generated) Pipeline outputs |
 | `.pytest_cache/quality_proof.json` | (Generated) quality-gate proof attestation |
