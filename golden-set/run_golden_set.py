@@ -7,6 +7,7 @@ import logging
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -14,17 +15,29 @@ import httpx
 
 logger = logging.getLogger("run_golden_set")
 
+# Load .env file from project root if present (simple KEY=VALUE parser)
+# Project root is 1 level up from this script: quality-gate/golden-set/ -> quality-gate/
+SCRIPT_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = SCRIPT_DIR.parent
+ENV_FILE = PROJECT_ROOT / ".env"
+if ENV_FILE.is_file():
+    for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" in line:
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip().strip('"').strip("'")
+            os.environ.setdefault(key, value)
+
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 QUERY_PATH = "/api/v1/query"
 
 # Default golden-set file lives next to this script.
-SCRIPT_DIR = Path(__file__).resolve().parent
 DEFAULT_GOLDEN_SET = SCRIPT_DIR / "golden_set.jsonl"
 DEFAULT_REPORT = SCRIPT_DIR / "golden_set_report.json"
 DEFAULT_SCORED_RESULTS = SCRIPT_DIR / "golden_results.json"
-
-# Google Auth ID Token - set your token here for manual configuration
-GOOGLE_AUTH_ID_TOKEN = "eyJhbGciOiJSUzI1NiIsImtpZCI6IjllN2I3MTRlOGJmYjRlZjAzYmFjMjU3MGViMzIyYmZiN2Q2ODZlZTkiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhenAiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJhdWQiOiIyMjY3MTQ3MTM0MzQtZTg2amhtdXF0ZzRwbnE1c2ticHAwMWdnaDQzMjRjZnIuYXBwcy5nb29nbGV1c2VyY29udGVudC5jb20iLCJzdWIiOiIxMDgzMDk2NzI1OTc2MTAwNDM3ODMiLCJlbWFpbCI6Imtlbm9ubzIwMDBAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsImF0X2hhc2giOiJQSUZGYlBUT20tWXFzeHlENkgwb013IiwiaWF0IjoxNzk4NzM0NjYwLCJleHAiOjE3OTg3MzgyNjB9.Qo2p73UmpBQPbfaA8cEyIoEbHdPf20d6V2Y4uafAh3xumIxyoWz32P_sVdZpO0kfUHXiPtn7a4gJG__FXTv0H_ygjHJRiqqZd55qxlAoVA7qTSDf-GTq1MjNNDva7gN-gNNo9kyTREphTRG7dN-GKZetrQw5j3c0F7Hhcgn6fegKqHGrS1MYaU_D8H7yQvB96NwxX-9fLJafL6pyRii8j2KHOSxaoJulx1P3TzH4qXjStrm2bWDYTS3fw2F-1gx2FaJz8aAZB46evXUVQKYDk1YgZOsJ05dnU5BGkjPvO5bZqvhDUCYbx3GR4SBJCD2LG1Vv2RMMFsZ94IOZSFWHRA"
 
 
 # ---------------------------------------------------------------------------
@@ -337,8 +350,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--id-token",
-        default=os.getenv("GOLDEN_SET_ID_TOKEN", GOOGLE_AUTH_ID_TOKEN),
-        help="Google ID token when REQUIRE_GOOGLE_AUTH=true",
+        default=os.getenv("GOLDEN_SET_ID_TOKEN"),
+        help="Google ID token when REQUIRE_GOOGLE_AUTH=true (loaded from .env)",
     )
     parser.add_argument(
         "--require-google",
@@ -382,27 +395,34 @@ def main(argv: list[str] | None = None) -> int:
 
     results: list[dict[str, Any]] = []
     with httpx.Client() as client:
-        for entry in entries:
-            result = rag_answer(
-                client=client,
-                base_url=args.base_url,
-                entry=entry,
-                id_token=args.id_token,
-                require_google=args.require_google,
-                mode=args.mode,
-                thinking_budget=args.thinking_budget,
-                timeout=args.timeout,
-            )
-            results.append(result)
-            status = result["status"]
-            hits = result.get("keyword_hits", [])
-            logger.info(
-                "q=%r status=%s hits=%s latency=%sms",
-                entry.question,
-                status,
-                hits,
-                result["elapsed_ms"],
-            )
+        with ThreadPoolExecutor(max_workers=min(len(entries), 8)) as executor:
+            futures = {
+                executor.submit(
+                    rag_answer,
+                    client=client,
+                    base_url=args.base_url,
+                    entry=entry,
+                    id_token=args.id_token,
+                    require_google=args.require_google,
+                    mode=args.mode,
+                    thinking_budget=args.thinking_budget,
+                    timeout=args.timeout,
+                ): entry.question
+                for entry in entries
+            }
+            for future in as_completed(futures):
+                result = future.result()
+                results.append(result)
+                question = futures[future]
+                status = result["status"]
+                hits = result.get("keyword_hits", [])
+                logger.info(
+                    "q=%r status=%s hits=%s latency=%sms",
+                    question,
+                    status,
+                    hits,
+                    result["elapsed_ms"],
+                )
 
     summary = summarize(results)
     logger.info("Golden-set summary: %s", summary)
