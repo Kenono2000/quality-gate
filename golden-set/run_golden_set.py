@@ -7,6 +7,7 @@ import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -40,48 +41,62 @@ DEFAULT_SCORED_RESULTS = SCRIPT_DIR / "golden_set_machine_report.json"
 
 
 # ---------------------------------------------------------------------------
-# Golden-set entry
+# Golden-set entry (complete schema mapping from golden_set.jsonl)
 # ---------------------------------------------------------------------------
 
 
+@dataclass(slots=True)
 class GoldenSetEntry:
-    """A single golden-set case."""
+    """A single golden-set case with full schema from golden_set.jsonl."""
 
-    __slots__ = ("question", "expected_keywords", "roles", "tenant_id")
+    query: str
+    category: str
+    expected_source: str | None
+    expected_chunk: list[int] | None  # Always normalized to list[int] or None
+    required_facts: list[str]
+    forbidden: list[str]
+    acceptable_refusals: bool
+    rbac_role: str | None
+    sensitive: bool
+    tenant_id: str = "default"
 
-    def __init__(
-        self,
-        question: str,
-        expected_keywords: list[str] | None = None,
-        roles: list[str] | None = None,
-        tenant_id: str = "default",
-    ) -> None:
-        self.question = question
-        self.expected_keywords = expected_keywords or []
-        self.roles = roles or ["engineer"]
-        self.tenant_id = tenant_id
+    @property
+    def roles(self) -> list[str]:
+        """Roles to send in X-User-Roles header (for dev auth mode)."""
+        return [self.rbac_role] if self.rbac_role else ["disciple"]
 
 
-def load_golden_set(path: Path) -> list[GoldenSetEntry]:
+def normalize_expected_chunk(val: int | list[int] | None) -> list[int] | None:
+    """Normalize expected_chunk to list[int] or None."""
+    if val is None:
+        return None
+    if isinstance(val, int):
+        return [val]
+    if isinstance(val, list):
+        return val
+    raise TypeError(f"expected_chunk must be int, list[int], or None, got {type(val)}")
+
+
+def load_golden_set(path: Path) -> tuple[list[GoldenSetEntry], list[dict]]:
     """Load golden-set cases from a JSONL file (newline-delimited JSON).
 
     Expected schema (from golden_set.jsonl):
     {
-        "query": "...",                    # The question to ask
-        "required_facts": [...],           # Keywords that should appear in answer
-        "rbac_role": "role" or null,       # Single role for RBAC testing
-        "category": "...",                 # Test category (direct_factual, rbac_edge, etc.)
-        "expected_source": "...",          # Expected document source
-        "expected_chunk": 0 or [0,1],      # Expected chunk index(es)
-        "forbidden": [...],                # Keywords that should NOT appear
-        "acceptable_refusals": bool,       # Whether "I don't know" is acceptable
-        "sensitive": bool                  # Whether query involves sensitive data
+        "query": "...",
+        "category": "...",
+        "expected_source": "...",
+        "expected_chunk": 0 or [0,1] or null,
+        "required_facts": [...],
+        "forbidden": [...],
+        "acceptable_refusals": bool,
+        "rbac_role": "role" or null,
+        "sensitive": bool,
+        "tenant_id": "..." (optional)
     }
 
-    Maps to GoldenSetEntry:
-    - query → question
-    - required_facts → expected_keywords
-    - rbac_role → roles (wrapped in list, defaults to ["engineer"])
+    Returns:
+        (entries, raw_entries) where entries are GoldenSetEntry objects
+        and raw_entries are the original dicts for scorer compatibility.
     """
     entries: list[GoldenSetEntry] = []
     raw_entries: list[dict] = []
@@ -97,30 +112,30 @@ def load_golden_set(path: Path) -> list[GoldenSetEntry]:
                     f"Invalid JSON in {path} at line {lineno}: {exc}"
                 ) from exc
 
-            # Map JSONL schema to GoldenSetEntry
-            question = obj.get("query") or obj.get("question")
-            if not question:
-                raise SystemExit(f"Missing 'query' or 'question' field at line {lineno}")
+            # Validate required fields
+            query = obj.get("query")
+            if not query:
+                raise SystemExit(f"Missing 'query' field at line {lineno}")
 
-            expected_keywords = obj.get("required_facts") or obj.get("expected_keywords", [])
+            category = obj.get("category")
+            if not category:
+                raise SystemExit(f"Missing 'category' field at line {lineno}")
 
-            # Handle rbac_role (single string or null) -> roles list
-            rbac_role = obj.get("rbac_role")
-            if rbac_role:
-                roles = [rbac_role]
-            else:
-                roles = obj.get("roles", ["engineer"])
+            expected_chunk = normalize_expected_chunk(obj.get("expected_chunk"))
 
-            tenant_id = obj.get("tenant_id", "default")
-
-            entries.append(
-                GoldenSetEntry(
-                    question=question,
-                    expected_keywords=expected_keywords,
-                    roles=roles,
-                    tenant_id=tenant_id,
-                )
+            entry = GoldenSetEntry(
+                query=query,
+                category=category,
+                expected_source=obj.get("expected_source"),
+                expected_chunk=expected_chunk,
+                required_facts=obj.get("required_facts", []),
+                forbidden=obj.get("forbidden", []),
+                acceptable_refusals=obj.get("acceptable_refusals", False),
+                rbac_role=obj.get("rbac_role"),
+                sensitive=obj.get("sensitive", False),
+                tenant_id=obj.get("tenant_id", "default"),
             )
+            entries.append(entry)
             raw_entries.append(obj)
     if not entries:
         raise SystemExit(f"No entries found in golden set: {path}")
@@ -168,12 +183,12 @@ def rag_answer(
     """Call ``POST /api/v1/query`` for a single golden-set entry.
 
     Returns the parsed ``RAGResponse`` JSON augmented with request metadata
-    (status, elapsed_ms, request_id, keyword_hits).
+    (status, elapsed_ms, request_id, keyword_hits, citation_validation).
     """
     url = base_url.rstrip("/") + QUERY_PATH
     headers = build_headers(entry, id_token, require_google)
     payload = {
-        "question": entry.question,
+        "question": entry.query,
         "mode": mode,
         "thinking_budget": thinking_budget,
     }
@@ -182,10 +197,12 @@ def rag_answer(
     try:
         resp = client.post(url, json=payload, headers=headers, timeout=timeout)
     except httpx.RequestError as exc:
-        logger.error("Request failed for %r: %s", entry.question, exc)
+        logger.error("Request failed for %r: %s", entry.query, exc)
         return {
-            "question": entry.question,
+            "query": entry.query,
+            "category": entry.category,
             "roles": entry.roles,
+            "tenant_id": entry.tenant_id,
             "status": None,
             "error": f"request_error: {exc}",
             "elapsed_ms": round((time.perf_counter() - t_start) * 1000, 2),
@@ -194,6 +211,7 @@ def rag_answer(
             "confidence_score": 0.0,
             "authorized_roles_evaluated": entry.roles,
             "keyword_hits": [],
+            "citation_validation": {"expected_source": False, "expected_chunk": False},
             "request_id": None,
         }
 
@@ -201,13 +219,15 @@ def rag_answer(
     request_id = resp.headers.get("x-request-id")
 
     result: dict[str, Any] = {
-        "question": entry.question,
+        "query": entry.query,
+        "category": entry.category,
         "roles": entry.roles,
         "tenant_id": entry.tenant_id,
         "status": resp.status_code,
         "elapsed_ms": elapsed_ms,
         "request_id": request_id,
         "keyword_hits": [],
+        "citation_validation": {"expected_source": False, "expected_chunk": False},
     }
 
     if resp.status_code != 200:
@@ -217,7 +237,7 @@ def rag_answer(
         result["confidence_score"] = 0.0
         result["authorized_roles_evaluated"] = entry.roles
         logger.warning(
-            "Golden-set query %r -> HTTP %s", entry.question, resp.status_code
+            "Golden-set query %r -> HTTP %s", entry.query, resp.status_code
         )
         return result
 
@@ -232,20 +252,54 @@ def rag_answer(
         return result
 
     answer = data.get("answer", "") or ""
+    citations = data.get("citations", [])
     result["answer"] = answer
-    result["citations"] = data.get("citations", [])
+    result["citations"] = citations
     result["confidence_score"] = data.get("confidence_score", 0.0)
     result["authorized_roles_evaluated"] = data.get(
         "authorized_roles_evaluated", entry.roles
     )
 
-    # Improved keyword-hit correctness signal with word-boundary awareness.
+    # Keyword hits with word-boundary awareness
     answer_lower = answer.lower()
     import re
     result["keyword_hits"] = [
-        kw for kw in entry.expected_keywords
+        kw for kw in entry.required_facts
         if re.search(rf'\b{re.escape(kw.lower())}\b', answer_lower)
     ]
+
+    # Citation validation against expected_source / expected_chunk
+    citation_source_ok = False
+    citation_chunk_ok = False
+
+    if entry.expected_source:
+        # Check if any citation matches expected_source (by document_id, source_id, filename, or doc_id)
+        citation_source_ok = any(
+            c.get("document_id") == entry.expected_source
+            or c.get("source_id") == entry.expected_source
+            or c.get("filename") == entry.expected_source
+            or c.get("doc_id") == entry.expected_source
+            or entry.expected_source in str(c.get("source_id", ""))
+            for c in citations
+        )
+    else:
+        # No expected source = out of scope, any citation is unexpected
+        citation_source_ok = len(citations) == 0
+
+    if entry.expected_chunk is not None:
+        # Check if any citation chunk_index is in expected_chunk list
+        citation_chunk_ok = any(
+            c.get("chunk_index") in entry.expected_chunk
+            for c in citations
+        )
+    else:
+        # No expected chunk = out of scope
+        citation_chunk_ok = len(citations) == 0
+
+    result["citation_validation"] = {
+        "expected_source": citation_source_ok,
+        "expected_chunk": citation_chunk_ok,
+    }
 
     return result
 
@@ -265,6 +319,12 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
         and "No authorized documentation found" in (r.get("answer") or "")
     )
     keyword_hits_total = sum(len(r.get("keyword_hits", [])) for r in results)
+    citation_source_ok = sum(
+        1 for r in results if r.get("citation_validation", {}).get("expected_source")
+    )
+    citation_chunk_ok = sum(
+        1 for r in results if r.get("citation_validation", {}).get("expected_chunk")
+    )
     avg_latency = (
         round(sum(r["elapsed_ms"] for r in results if r["elapsed_ms"]) / total, 2)
         if total
@@ -277,6 +337,8 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
         "no_auth_docs": blocked,
         "avg_latency_ms": avg_latency,
         "keyword_hit_rate": round(keyword_hits_total / total, 3) if total else 0.0,
+        "citation_source_accuracy": round(citation_source_ok / total, 3) if total else 0.0,
+        "citation_chunk_accuracy": round(citation_chunk_ok / total, 3) if total else 0.0,
     }
 
 
@@ -302,7 +364,7 @@ def write_scored_results(
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as fh:
         for result in results:
-            question = result.get("question")
+            question = result.get("query")
             golden = golden_by_question.get(question, {})
             scored_entry = {
                 "query": question,
@@ -315,6 +377,11 @@ def write_scored_results(
                 "rbac_role": golden.get("rbac_role"),
                 "expected_source": golden.get("expected_source"),
                 "expected_chunk": golden.get("expected_chunk"),
+                # Add citation validation for scorer
+                "citation_validation": result.get("citation_validation", {}),
+                "citations": result.get("citations", []),
+                "elapsed_ms": result.get("elapsed_ms"),
+                "token_usage": result.get("token_usage", {}),
             }
             fh.write(json.dumps(scored_entry, ensure_ascii=False) + "\n")
     logger.info("Wrote scored results to %s", path)
@@ -381,6 +448,19 @@ def main(argv: list[str] | None = None) -> int:
         default=120.0,
         help="Per-request timeout in seconds (default: 120)",
     )
+    # New: latency and token thresholds
+    parser.add_argument(
+        "--max-latency-ms",
+        type=float,
+        default=30000.0,
+        help="Maximum acceptable latency per query in ms (default: 30000)",
+    )
+    parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4000,
+        help="Maximum acceptable output tokens per query (default: 4000)",
+    )
     args = parser.parse_args(argv)
 
     if not args.golden_set.exists():
@@ -407,7 +487,7 @@ def main(argv: list[str] | None = None) -> int:
                 mode=args.mode,
                 thinking_budget=args.thinking_budget,
                 timeout=args.timeout,
-            )] = entry.question
+            )] = entry.query
 
         for future in as_completed(futures):
             result = future.result()
@@ -415,11 +495,14 @@ def main(argv: list[str] | None = None) -> int:
             question = futures[future]
             status = result["status"]
             hits = result.get("keyword_hits", [])
+            cite_val = result.get("citation_validation", {})
             logger.info(
-                "q=%r status=%s hits=%s latency=%sms",
+                "q=%r status=%s hits=%s cite_src=%s cite_chunk=%s latency=%sms",
                 question,
                 status,
                 hits,
+                cite_val.get("expected_source"),
+                cite_val.get("expected_chunk"),
                 result["elapsed_ms"],
             )
 
@@ -434,7 +517,7 @@ def main(argv: list[str] | None = None) -> int:
     # Run scorer automatically
     try:
         from score_golden_set import print_scores, score_results
-        scores = score_results(results, raw_entries)
+        scores = score_results(results, raw_entries, max_latency_ms=args.max_latency_ms, max_tokens=args.max_tokens)
         score_exit = print_scores(scores)
         if score_exit != 0:
             logger.warning("Golden-set scoring found failures")

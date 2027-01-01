@@ -19,6 +19,7 @@
     - [6.2.2 Production Pipeline vs Regression Test](#622-production-pipeline-vs-regression-test)
     - [6.2.3 Golden Set Validation History](#623-golden-set-validation-history)
     - [6.2.4 Manual RAG Quality Testing Exercise](#624-manual-rag-quality-testing-exercise)
+    - [6.2.5 Model Comparison](#625-model-comparison)
 - [7. Maturity Scoring](#7-maturity-scoring)
 - [8. Reusable Agent Plugin](#8-reusable-agent-plugin)
 - [9. Interview Q and A](#9-interview-q-and-a)
@@ -324,6 +325,84 @@ A repeatable, **one-layer-at-a-time** loop for progressively measuring and impro
 | **Faithfulness** | Is every claim and quote supported by retrieved chunks? | System prompt, temperature, quote-demotion guard |
 | **Answer Relevance** | Does the response directly answer the user's question? | Prompt instructions, reranking, synthesis |
 | **Hygiene and Safety** | Valid `[Doc, Chunk]` citations, no plumbing leaks, safe refusals? | Deterministic post-processing and output guardrails |
+
+#### 6.2.5 Model Comparison
+Use the golden set to quantitatively compare two RAG models (A vs B) end-to-end.
+
+**Procedure**
+```bash
+# Model A
+cd quality-gate/golden-set
+python run_golden_set.py --base-url http://model-a:8000 --report model_a_report.json
+
+# Model B
+python run_golden_set.py --base-url http://model-b:8000 --report model_b_report.json
+```
+
+**Key metrics to compare**
+
+| Dimension | What it measures | Target |
+|-----------|------------------|--------|
+| **Citation source accuracy** | Retrieval finds correct document | > 0.80 |
+| **Citation chunk accuracy** | Retrieval finds correct chunk | > 0.80 |
+| **Keyword hit rate** | Required facts present in answer | > 3.5 |
+| **Pass rate** | All checks pass | 100% |
+| **Avg latency (ms)** | User experience / cost | < 10,000 |
+| **Sensitive query care notes** | Crisis resources included | 100% |
+| **Out-of-scope behavior** | Proper refusal vs hallucination | 100% |
+
+**Per-category breakdown**
+```python
+import json
+from collections import defaultdict
+
+def category_stats(report):
+    cats = defaultdict(list)
+    for r in report["results"]:
+        cats[r["category"]].append(r)
+    return {c: {
+        "count": len(v),
+        "cite_src": sum(1 for r in v if r["citation_validation"]["expected_source"]) / len(v),
+        "cite_chunk": sum(1 for r in v if r["citation_validation"]["expected_chunk"]) / len(v),
+        "latency": sum(r["elapsed_ms"] for r in v) / len(v)
+    } for c, v in cats.items()}
+```
+
+**Failure divergence analysis** — queries where models differ:
+```python
+def compare_failures(a_report, b_report):
+    a_by_q = {r["query"]: r for r in a_report["results"]}
+    b_by_q = {r["query"]: r for r in b_report["results"]}
+    
+    for q in a_by_q:
+        a_pass = a_by_q[q]["citation_validation"]["expected_source"] and a_by_q[q]["citation_validation"]["expected_chunk"]
+        b_pass = b_by_q[q]["citation_validation"]["expected_source"] and b_by_q[q]["citation_validation"]["expected_chunk"]
+        if a_pass != b_pass:
+            winner = "A" if a_pass else "B"
+            print(f"[{winner} wins] {q[:60]}...")
+```
+
+**Decision framework**
+
+| Scenario | Choose |
+|----------|--------|
+| A wins on citation accuracy + sensitive handling | A (quality/safety) |
+| B wins on latency with <5% citation drop | B (cost/speed) |
+| Tied | Run McNemar's test on pass/fail |
+
+**Quick PowerShell comparison**
+```powershell
+$a = Get-Content model_a_report.json | ConvertFrom-Json
+$b = Get-Content model_b_report.json | ConvertFrom-Json
+
+$a.summary.citation_source_accuracy
+$b.summary.citation_source_accuracy
+$a.summary.ok / $a.summary.total * 100
+$b.summary.ok / $b.summary.total * 100
+```
+
+---
+
 ## 7. Maturity Scoring
 `AutonomyMaturityEvaluator` (`gate/maturity.py`) audits any repository against the **Factory.ai Autonomy Maturity Model (AMM)** and returns a `FactoryReadinessReport` with a capped score (`0–100`), level (`L1–L5`), `is_agent_ready` flag, per-pillar breakdown, boolean signals, and next-level recommendations. Run it with `quality-gate --maturity .`.
 
