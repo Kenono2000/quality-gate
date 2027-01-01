@@ -80,12 +80,12 @@ def score_results(results: list[dict], golden_entries: list[dict]) -> list[dict]
     """Score results by merging with golden-set metadata (required_facts, forbidden, etc.)."""
     # Build lookup by question
     golden_by_question = {e["query"]: e for e in golden_entries}
-    
+
     scores = []
     for result in results:
         question = result.get("question")
         golden = golden_by_question.get(question, {})
-        
+
         # Merge result + golden metadata for scoring
         merged = {
             "query": question,

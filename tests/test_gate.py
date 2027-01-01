@@ -33,6 +33,28 @@ def seeded_git_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
         capture_output=True,
         check=True,
     )
+    # Apply per-test changes and stage them in one git call (avoids 5 redundant spawns).
+    (repo / "single.py").write_text("line1\nline2\nCHANGED\nline4\nline5\n", encoding="utf-8")
+    (repo / "multi.py").write_text(
+        "\n".join(
+            [f"line{i}" for i in range(1, 11)]
+            + ["CHANGED_A", "CHANGED_B", "CHANGED_C"]
+            + [f"line{i}" for i in range(14, 21)]
+            + [""]
+        ),
+        encoding="utf-8",
+    )
+    (repo / "skip_secret.py").write_text(
+        "# header\nAKIA1234567890ABCDEF\n# footer changed\n", encoding="utf-8"
+    )
+    (repo / "flag_secret.py").write_text(
+        "# header\nAKIA1234567890ABCDEF\nold line\n# footer\n", encoding="utf-8"
+    )
+    (repo / "strict_allow.py").write_text(
+        "api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = False\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "add", "."], cwd=repo, capture_output=True, check=True)
     return repo
 
 
@@ -47,25 +69,12 @@ def _git_add(repo: Path, filename: str) -> None:
 
 def test_git_diff_hunks_single_line_change(seeded_git_repo: Path):
     target = seeded_git_repo / "single.py"
-    # Change line 3 only
-    target.write_text("line1\nline2\nCHANGED\nline4\nline5\n", encoding="utf-8")
-    _git_add(seeded_git_repo, target.name)
     hunks = git_diff_hunks(str(target), staged=True)
     assert any(start <= 3 <= end for start, end in hunks), f"line 3 not in hunks {hunks}"
 
 
 def test_git_diff_hunks_multi_line_change(seeded_git_repo: Path):
     target = seeded_git_repo / "multi.py"
-    target.write_text(
-        "\n".join(
-            [f"line{i}" for i in range(1, 11)]
-            + ["CHANGED_A", "CHANGED_B", "CHANGED_C"]
-            + [f"line{i}" for i in range(14, 21)]
-            + [""]
-        ),
-        encoding="utf-8",
-    )
-    _git_add(seeded_git_repo, target.name)
     hunks = git_diff_hunks(str(target), staged=True)
     covered = set()
     for start, end in hunks:
@@ -76,9 +85,6 @@ def test_git_diff_hunks_multi_line_change(seeded_git_repo: Path):
 def test_diff_mode_skips_unchanged_secret(seeded_git_repo: Path):
     """A secret on an unchanged line should NOT be flagged in diff mode."""
     target = seeded_git_repo / "skip_secret.py"
-    # Modify only line 3 (footer), secret on line 2 is unchanged
-    target.write_text("# header\nAKIA1234567890ABCDEF\n# footer changed\n", encoding="utf-8")
-    _git_add(seeded_git_repo, target.name)
     hunks = git_diff_hunks(str(target), staged=True)
     content = target.read_text(encoding="utf-8")
     pipeline = QualityControlPipeline(use_ruff=False)
@@ -93,9 +99,6 @@ def test_diff_mode_skips_unchanged_secret(seeded_git_repo: Path):
 def test_diff_mode_flags_changed_secret(seeded_git_repo: Path):
     """A secret on a changed line SHOULD be flagged in diff mode."""
     target = seeded_git_repo / "flag_secret.py"
-    # Add a secret on a new line 2
-    target.write_text("# header\nAKIA1234567890ABCDEF\nold line\n# footer\n", encoding="utf-8")
-    _git_add(seeded_git_repo, target.name)
     hunks = git_diff_hunks(str(target), staged=True)
     content = target.read_text(encoding="utf-8")
     pipeline = QualityControlPipeline(use_ruff=False)
@@ -322,9 +325,7 @@ def test_strict_allow_blocks_inline_suppressions_and_secrets():
 def test_strict_allow_diff_mode_only_flags_touched_hunks(seeded_git_repo: Path):
     target = seeded_git_repo / "strict_allow.py"
 
-    # Touch only line 2; legacy suppression on line 1 is untouched
-    target.write_text("api_key = 'sk_test_1234567890abcdef1234'  # quality-gate:allow\nok = False\n", encoding="utf-8")
-    _git_add(seeded_git_repo, target.name)
+    # Touch only line 2 (staged in fixture); legacy suppression on line 1 is untouched
     hunks = git_diff_hunks(str(target), staged=True)
     pipeline = QualityControlPipeline(use_ruff=False, strict_allow=True)
     clean_report = pipeline.evaluate_files({str(target): target.read_text(encoding="utf-8")}, file_hunks={str(target): hunks})

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import logging
 import os
@@ -244,7 +243,7 @@ def rag_answer(
     answer_lower = answer.lower()
     import re
     result["keyword_hits"] = [
-        kw for kw in entry.expected_keywords 
+        kw for kw in entry.expected_keywords
         if re.search(rf'\b{re.escape(kw.lower())}\b', answer_lower)
     ]
 
@@ -434,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # Run scorer automatically
     try:
-        from score_golden_set import score_results, print_scores
+        from score_golden_set import print_scores, score_results
         scores = score_results(results, raw_entries)
         score_exit = print_scores(scores)
         if score_exit != 0:

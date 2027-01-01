@@ -41,18 +41,10 @@ Usage in your FastAPI/Flask app:
 from __future__ import annotations
 
 import json
-import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, List, Optional
-
-from gate.rag_guardrails import (
-    RAGTriadEvaluator,
-    GroundingGuardrail,
-    extract_keywords,
-)
-
+from typing import List
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Policy Loading
@@ -225,7 +217,7 @@ class RAGPipelineGuardrails:
     # 4. Care-Note Injection (Post-Generation)
     # ──────────────────────────────────────────────────────────────────────────
 
-    def inject_care_note(self, answer: str, sensitive: bool = False, 
+    def inject_care_note(self, answer: str, sensitive: bool = False,
                           category: str = "default") -> str:
         """Append care note for sensitive/distress queries."""
         if not sensitive:
