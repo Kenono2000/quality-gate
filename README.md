@@ -250,29 +250,6 @@ Per §6.2 Step 5: *"when deterministic, a unit test or guardrail rule"* — the 
 | **Output** | Clean answer to user (ImproveResult internal) | PASS/FAIL report with fact/forbidden/plumbing/care checks |
 | **Requires** | API server running | API server running (hits live `/api/v1/query`) |
 
-**Flow**:
-```mermaid
-%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
-flowchart LR
-    subgraph P1 ["Production (always on)"]
-        direction TB
-        Q["User question"] --> R["RAG retrieval + LLM draft"] --> I["answer_improver (9 steps)"] --> A["Clean answer"]
-    end
-    subgraph T1 ["Regression test (on demand)"]
-        direction TB
-        G["run_golden_set.py (28 queries)"] --> L["Live /api/v1/query"] --> S["score_golden_set.py"] --> O["28/28 PASS gate"]
-    end
-    A -->|"Verified by"| S
-    style Q fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style R fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style I fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style A fill:#0f1623,stroke:#10b981,color:#e2e8f0
-    style G fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style L fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style S fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    style O fill:#0f1623,stroke:#10b981,color:#e2e8f0
-```
-
 **Key point**: You never run `answer_improver.py` directly — it runs transparently inside the API. The golden set **tests the API**, which internally uses `answer_improver`.
 
 ```bash
