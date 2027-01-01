@@ -281,8 +281,7 @@ python run_golden_set.py
 | 4 | 28 | 26 | 92.9% | Tuned required_facts to match API phrasing |
 | **5 (Final)** | **28** | **28** | **100%** | All passing |
 
-**Final Coverage** (Table 6.1.a defects):
-
+**Table 6.1.b — Final golden set coverage against Table 6.1.a defects.**
 | Defect Type | Test Cases | Status |
 |---|---|---|
 | Plumbing-language scrub | 12 (direct_factual, multi_chunk_synthesis) | ✅ |
