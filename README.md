@@ -8,14 +8,17 @@
 - [4. How Standards Are Validated From Changed Code](#4-how-standards-are-validated-from-changed-code)
 - [5. AI Agent Runtime Guardrails](#5-ai-agent-runtime-guardrails)
 - [6. Subsystems](#6-subsystems)
-  - [6.1 Deterministic Improvement Passes](#61-deterministic-improvement-passes)
-    - [6.1.1 Pass Execution Order](#611-pass-execution-order)
-    - [6.1.2 ImproveResult Return Object](#612-improveresult-return-object)
-    - [6.1.3 Regeneration Fallback](#613-regeneration-fallback)
-    - [6.1.4 Golden Set Validation Scope](#614-golden-set-validation-scope)
-    - [6.1.5 Production Pipeline vs Regression Test](#615-production-pipeline-vs-regression-test)
-  - [6.2 Manual RAG Quality Testing Exercise](#62-manual-rag-quality-testing-exercise)
-  - [6.3 RAGTriadEvaluator Score Formulas](#63-ragtriadevaluator-score-formulas)
+  - [6.1 Improve Answer](#61-improve-answer)
+    - [6.1.1 Deterministic Improvement Passes](#611-deterministic-improvement-passes)
+    - [6.1.2 Pass Execution Order](#612-pass-execution-order)
+    - [6.1.3 ImproveResult Return Object](#613-improveresult-return-object)
+    - [6.1.4 Regeneration Fallback](#614-regeneration-fallback)
+    - [6.1.5 RAGTriadEvaluator Score Formulas](#615-ragtriadevaluator-score-formulas)
+  - [6.2 Golden Set Test](#62-golden-set-test)
+    - [6.2.1 Golden Set Validation Scope](#621-golden-set-validation-scope)
+    - [6.2.2 Production Pipeline vs Regression Test](#622-production-pipeline-vs-regression-test)
+    - [6.2.3 Golden Set Validation History](#623-golden-set-validation-history)
+    - [6.2.4 Manual RAG Quality Testing Exercise](#624-manual-rag-quality-testing-exercise)
 - [7. Maturity Scoring](#7-maturity-scoring)
 - [8. Reusable Agent Plugin](#8-reusable-agent-plugin)
 - [9. Interview Q and A](#9-interview-q-and-a)
@@ -96,6 +99,8 @@ Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-
 | **Audit-chain eviction continuity** | `gate/audit.py` | Persist `_chain_anchor_hash` across in-memory eviction and emit periodic checkpoint anchors into `export_compliance_evidence()` so `verify_chain()` stays externally verifiable alongside `log_path` JSONL rotation. | Medium |
 | **CLI policy diagnostics** | `gate/cli.py` | Add a `--verify-policy` flag (exit `2` on invalid schema/hash) to validate `.quality-gate.yaml`, `PolicyBundle`, and `rag_policy.json` in CI without running full file scans; update README package refs from `quality_gate/` where renamed (`db0eec2`). | Low |
 ## 6. Subsystems
+Quality-gate's RAG subsystems fall into two groups: **6.1 Improve Answer** (deterministic post-processing and Triad scoring applied to every live answer) and **6.2 Golden Set Test** (end-to-end regression suite, validation history, and manual quality loop).
+### 6.1 Improve Answer
 The companion app (`enterprise-rag-pgvector-rbac`) ships `app/rag/answer_improver.py` — a zero-LLM post-processing pipeline that uses `gate.rag_guardrails` (`GroundingGuardrail`, `RAGTriadEvaluator`, `enforce_grounding_gate`) to fix common answer defects and raise governance scores deterministically before falling back to regeneration.
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 20, 'rankSpacing': 35, 'padding': 12}}}%%
@@ -103,26 +108,21 @@ flowchart LR
     A[("Raw RAG Answer\n(LLM draft + retrieved chunks)")] --> B{"Governance Gate\ngate_blocked?"}
     B -->|"Yes\nGATE_BLOCKED"| C[["Return Refusal\nUnchanged\n(no improvement)"]]
     B -->|"No\nPASS"| D["Run 5 Deterministic Passes\n(answer_improver.py)"]
-    
     D --> D1["1. Plumbing Scrub\ndetect/scrub_plumbing_language"]
     D --> D2["2. Quote Demotion\ncheck_quoted_spans_verbatim"]
     D --> D3["3. Closing-Quote Repair\n_close_unterminated_quotes"]
     D --> D4["4. Citation Injection\nattach_quote_citations + sliding window"]
     D --> D5["5. Care-Note Routing\ndetect_distress_level → care_note_text"]
-    
     D1 --> E
     D2 --> E
     D3 --> E
     D4 --> E
     D5 --> E
-    
     E{"Quality Score\n_score() ≥ 0.90?"}
     E -->|"Yes\nPASS"| F[["Return Improved Answer\nImproveResult.improved"]]
     E -->|"No\nFAIL"| G["needs_regeneration +\nregeneration_prompt()\n(LLM retry with targeted fixes)"]
-    
     G --> H["Regenerated Answer\n→ Re-run passes\n→ Accept if better"]
     H --> F
-    
     %% Styling - GitHub compatible
     classDef input fill:#0f1623,stroke:#06b6d4,color:#e2e8f0,stroke-width:2px
     classDef gate fill:#0f1623,stroke:#f59e0b,color:#e2e8f0,stroke-width:2px
@@ -133,7 +133,6 @@ flowchart LR
     classDef passNode fill:#0f1623,stroke:#10b981,color:#e2e8f0,stroke-width:2px
     classDef fail fill:#0f1623,stroke:#f59e0b,color:#e2e8f0,stroke-width:2px
     classDef regen fill:#0f1623,stroke:#8b5cf6,color:#e2e8f0,stroke-width:2px
-    
     class A input
     class B gate
     class C block
@@ -144,7 +143,7 @@ flowchart LR
     class G fail
     class H regen
 ```
-### 6.1 Deterministic Improvement Passes
+#### 6.1.1 Deterministic Improvement Passes
 Each pass is a pure function over strings and chunk dicts (no LLM calls), executed in order:
 
 **Table 6.1.a — Five deterministic post-processing passes and the defects they fix.**
@@ -163,10 +162,10 @@ Each pass is a pure function over strings and chunk dicts (no LLM calls), execut
 | **Regeneration fallback** | If the score remains below `0.90` (default), `improve_answer_to_threshold()` flags `needs_regeneration` and `regeneration_prompt()` lists the exact defects (non-verbatim quotes, missing citations, canonical text) for a targeted retry. |
 | **Companion wiring** | Endpoint wiring (`app/api/rag.py`, `app/main.py`) and concrete examples live in [`enterprise-rag-pgvector-rbac`: 6. Subsystems](../enterprise-rag-pgvector-rbac/README.md#6-subsystems). |
 
-#### 6.1.1 Pass Execution Order
+#### 6.1.2 Pass Execution Order
 The 5 core passes plus 4 inline micro-passes (9 steps total) execute sequentially in `app/rag/answer_improver.py::improve_answer()` as pure functions over strings + chunk dicts (no LLM calls):
 
-**Table 6.1.1 — Ordered execution steps inside `improve_answer()`.**
+**Table 6.1.2 — Ordered execution steps inside `improve_answer()`.**
 | Order | Pass | Function | Key Logic |
 |---|---|---|---|
 | 0 | Contradictory encouragement repair | `repair_contradictory_encouragement()` | Fixes "don't not" → "do" patterns |
@@ -181,7 +180,7 @@ The 5 core passes plus 4 inline micro-passes (9 steps total) execute sequentiall
 
 Each step records a human-readable entry in `changes[]` (e.g., `"Scrubbed 2 retrieval-plumbing phrase(s)"`, `"Demoted non-verbatim quote to plain text: ..."`).
 
-#### 6.1.2 ImproveResult Return Object
+#### 6.1.3 ImproveResult Return Object
 ```python
 @dataclass
 class ImproveResult:
@@ -196,10 +195,9 @@ class ImproveResult:
     plumbing_scrubbed: int           # Plumbing phrases removed (step 1)
     care_note_appended: bool         # Whether step 5 ran
 ```
-
 **Scoring** (`_score()`, 0.0–1.0):
 
-**Table 6.1.2 — Scoring penalties applied by `_score()`.**
+**Table 6.1.3 — Scoring penalties applied by `_score()`.**
 | Component | Penalty |
 |---|---|
 | Plumbing language present | −0.25 |
@@ -208,8 +206,8 @@ class ImproveResult:
 | Unterminated quotes | −0.15 |
 | Distress answer too brief (< 180 words) | −0.25 |
 
-#### 6.1.3 Regeneration Fallback
-**Table 6.1.3 — Conditions that populate `needs_regeneration`.**
+#### 6.1.4 Regeneration Fallback
+**Table 6.1.4 — Conditions that populate `needs_regeneration`.**
 | Trigger | Added to `needs_regeneration` |
 |---|---|
 | No citations at all (chunks exist) | `"No inline [Doc:, Chunk] citations remain — model must add citations..."` |
@@ -226,10 +224,24 @@ class ImproveResult:
 
 **Regeneration prompt includes**: exact defects list, grounding rules (verbatim quotes only, cite every claim, distress length), authorized context chunks, original question.
 
-#### 6.1.4 Golden Set Validation Scope
-The golden set (`golden-set/run_golden_set.py` + `score_golden_set.py`) validates **final output quality** (§6.2), not pipeline internals:
+#### 6.1.5 RAGTriadEvaluator Score Formulas
+How `RAGTriadEvaluator` (`gate/rag_guardrails.py`) calculates each score (`0.0–1.0`):
 
-**Table 6.1.4.a — Defect coverage by the golden set.**
+**Table 6.1.5 — Scoring formulas and rules for each RAG Triad metric.**
+| Score | Formula | Key rules |
+|---|---|---|
+| **Context Relevance (CR)** | `0.70 × term_coverage + 0.30 × avg_similarity` | `term_coverage` = fraction of question keywords found in retrieved chunks; `avg_similarity` defaults to `0.80` if absent. |
+| **Faithfulness** | `0.40 × citation_factor + 0.60 × sentence_support` | Valid `[Doc: <Title>, Chunk <Index>]` citations ÷ total citations (`0.30` if missing); sentence is supported if `≥ 40%` of its keywords appear in context; graceful refusal with no context scores `1.0`. |
+| **Answer Relevance (AR)** | `0.80 × term_overlap + 0.20 × length_penalty` | Fraction of question keywords in the answer; `length_penalty` drops from `1.0` to `0.5` if answer is `< 15` chars (unless it is a refusal). |
+| **Shield (Attribution − Endorsement)** | `clamp(attribution_score − endorsement_score, 0, 1)` | `attribution_score` = fraction of factual sentences cited; `endorsement_score` = `min(1.0, 0.25 × overclaim_matches)` (e.g. *guaranteed*, *will definitely*, *proven*). |
+
+**Composite score & thresholds:** `composite = (1.0 × CR + 1.5 × Faithfulness + 1.0 × AR + 1.0 × Shield) / 4.5` — **`PASS`** if `composite ≥ 0.70` and `faithfulness ≥ 0.70`; **`WARNING`** if both `≥ 0.45`; **`FAIL`** otherwise (or `shield < 0.30` in strict mode).
+### 6.2 Golden Set Test
+End-to-end regression suite (`golden-set/run_golden_set.py` + `score_golden_set.py`), validation history, and repeatable manual testing loop for guarding final API output quality.
+#### 6.2.1 Golden Set Validation Scope
+The golden set (`golden-set/run_golden_set.py` + `score_golden_set.py`) validates **final output quality** (§6.2.4), not pipeline internals:
+
+**Table 6.2.1.a — Defect coverage by the golden set.**
 | Table 6.1.a Defect | Golden Set Check |
 |---|---|
 | Plumbing-language scrub | ✅ `plumbing_hits` detection |
@@ -238,7 +250,7 @@ The golden set (`golden-set/run_golden_set.py` + `score_golden_set.py`) validate
 | Citation injection | ⚠️ Indirect (fact_score requires citations) |
 | Care-note routing | ✅ `has_care_note` check |
 
-**Table 6.1.4.b — Return-object field exposure in the golden set.**
+**Table 6.2.1.b — Return-object field exposure in the golden set.**
 | Table 6.1.b Return Object | Covered? |
 |---|---|
 | `score_before` / `score_after` | ❌ Internal only |
@@ -246,10 +258,9 @@ The golden set (`golden-set/run_golden_set.py` + `score_golden_set.py`) validate
 | `needs_regeneration` flag | ❌ Not exposed via API |
 | `regeneration_prompt()` | ❌ Not tested |
 
-Per §6.2 Step 5: *"when deterministic, a unit test or guardrail rule"* — the passes themselves are unit-tested; the golden set guards the **output**.
-
-#### 6.1.5 Production Pipeline vs Regression Test
-**Table 6.1.5 — Runtime pipeline vs on-demand golden-set regression test.**
+Per §6.2.4 Step 5: *"when deterministic, a unit test or guardrail rule"* — the passes themselves are unit-tested; the golden set guards the **output**.
+#### 6.2.2 Production Pipeline vs Regression Test
+**Table 6.2.2 — Runtime pipeline vs on-demand golden-set regression test.**
 | Aspect | `answer_improver.py` (Production) | `run_golden_set.py` (Regression Test) |
 |---|---|---|
 | **Purpose** | Cleans every answer in real-time | Validates the pipeline works end-to-end |
@@ -261,18 +272,16 @@ Per §6.2 Step 5: *"when deterministic, a unit test or guardrail rule"* — the 
 | **Requires** | API server running | API server running (hits live `/api/v1/query`) |
 
 **Key point**: You never run `answer_improver.py` directly — it runs transparently inside the API. The golden set **tests the API**, which internally uses `answer_improver`.
-
 ```bash
 # Terminal 1: Start API (includes answer_improver)
 cd enterprise-rag-pgvector-rbac
 python -m uvicorn app.main:app --port 8000
-
 # Terminal 2: Run golden set against live API
 cd quality-gate/golden-set
 python run_golden_set.py
 ```
-
-#### 6.1.6 Golden Set Validation History
+#### 6.2.3 Golden Set Validation History
+**Table 6.2.3.a — Golden set validation run history.**
 | Run | Queries | Passed | Pass Rate | Notes |
 |---|---|---|---|---|
 | 1 | 24 | 0 | 0% | API not running |
@@ -281,7 +290,7 @@ python run_golden_set.py
 | 4 | 28 | 26 | 92.9% | Tuned required_facts to match API phrasing |
 | **5 (Final)** | **28** | **28** | **100%** | All passing |
 
-**Table 6.1.b — Final golden set coverage against Table 6.1.a defects.**
+**Table 6.2.3.b — Final golden set coverage against Table 6.1.a defects.**
 | Defect Type | Test Cases | Status |
 |---|---|---|
 | Plumbing-language scrub | 12 (direct_factual, multi_chunk_synthesis) | ✅ |
@@ -295,12 +304,11 @@ python run_golden_set.py
 - `quality-gate/golden-set/golden_set_human_report.json` — Full run metadata (latency, citations, confidence)
 - `quality-gate/golden-set/golden_set_machine_report.json` — Scorer-compatible JSONL for CI
 
-Per §6.2 Step 5: *"when deterministic, a unit test or guardrail rule"* — the 5 passes are unit-tested in `answer_improver.py`; the golden set guards the **output**.
-
-### 6.2 Manual RAG Quality Testing Exercise
+Per §6.2.4 Step 5: *"when deterministic, a unit test or guardrail rule"* — the 5 passes are unit-tested in `answer_improver.py`; the golden set guards the **output**.
+#### 6.2.4 Manual RAG Quality Testing Exercise
 A repeatable, **one-layer-at-a-time** loop for progressively measuring and improving RAG accuracy before automating fixes as guardrails.
 
-**Table 6.2.a — Five-step manual RAG quality testing loop.**
+**Table 6.2.4.a — Five-step manual RAG quality testing loop.**
 | Step | Action | What to capture |
 |---|---|---|
 | 1. **Build a golden test set** | Assemble **20–50 representative queries** covering direct factual lookups, multi-chunk synthesis, exact-quote/paraphrase traps, out-of-scope refusals, RBAC edge cases, and sensitive/distress prompts. | Expected source doc/chunk, required facts, and forbidden content (hallucinations, plumbing text, wrong citations). |
@@ -309,26 +317,13 @@ A repeatable, **one-layer-at-a-time** loop for progressively measuring and impro
 | 4. **Change once and re-run** | Apply **one** targeted change and re-run the *entire* golden set (not just the failing query) to catch regressions. | `Iteration \| Change Made \| Context Rel. \| Faithfulness \| Answer Rel. \| Regressions` log. |
 | 5. **Promote to regression checks** | Turn every confirmed failure into a permanent golden-set case and, when deterministic, a unit test or guardrail rule. | Automated baseline protecting future model, prompt, or chunking changes. |
 
-**Table 6.2.b — Manual RAG quality rubric metrics and primary fix layers.**
+**Table 6.2.4.b — Manual RAG quality rubric metrics and primary fix layers.**
 | Rubric metric | Question to ask | Primary fix layer |
 |---|---|---|
 | **Context Relevance** | Were the right chunks retrieved in top *k*? | Chunking, embeddings, hybrid weights, metadata filters |
 | **Faithfulness** | Is every claim and quote supported by retrieved chunks? | System prompt, temperature, quote-demotion guard |
 | **Answer Relevance** | Does the response directly answer the user's question? | Prompt instructions, reranking, synthesis |
 | **Hygiene and Safety** | Valid `[Doc, Chunk]` citations, no plumbing leaks, safe refusals? | Deterministic post-processing and output guardrails |
-
-### 6.3 RAGTriadEvaluator Score Formulas
-How `RAGTriadEvaluator` (`gate/rag_guardrails.py`) calculates each score (`0.0–1.0`):
-
-**Table 6.3 — Scoring formulas and rules for each RAG Triad metric.**
-| Score | Formula | Key rules |
-|---|---|---|
-| **Context Relevance (CR)** | `0.70 × term_coverage + 0.30 × avg_similarity` | `term_coverage` = fraction of question keywords found in retrieved chunks; `avg_similarity` defaults to `0.80` if absent. |
-| **Faithfulness** | `0.40 × citation_factor + 0.60 × sentence_support` | Valid `[Doc: <Title>, Chunk <Index>]` citations ÷ total citations (`0.30` if missing); sentence is supported if `≥ 40%` of its keywords appear in context; graceful refusal with no context scores `1.0`. |
-| **Answer Relevance (AR)** | `0.80 × term_overlap + 0.20 × length_penalty` | Fraction of question keywords in the answer; `length_penalty` drops from `1.0` to `0.5` if answer is `< 15` chars (unless it is a refusal). |
-| **Shield (Attribution − Endorsement)** | `clamp(attribution_score − endorsement_score, 0, 1)` | `attribution_score` = fraction of factual sentences cited; `endorsement_score` = `min(1.0, 0.25 × overclaim_matches)` (e.g. *guaranteed*, *will definitely*, *proven*). |
-
-**Composite score & thresholds:** `composite = (1.0 × CR + 1.5 × Faithfulness + 1.0 × AR + 1.0 × Shield) / 4.5` — **`PASS`** if `composite ≥ 0.70` and `faithfulness ≥ 0.70`; **`WARNING`** if both `≥ 0.45`; **`FAIL`** otherwise (or `shield < 0.30` in strict mode).
 ## 7. Maturity Scoring
 `AutonomyMaturityEvaluator` (`gate/maturity.py`) audits any repository against the **Factory.ai Autonomy Maturity Model (AMM)** and returns a `FactoryReadinessReport` with a capped score (`0–100`), level (`L1–L5`), `is_agent_ready` flag, per-pillar breakdown, boolean signals, and next-level recommendations. Run it with `quality-gate --maturity .`.
 

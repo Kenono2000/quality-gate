@@ -7,7 +7,6 @@ Two terminals. Terminal 1 starts the RAG API; Terminal 2 runs and scores all 28 
 # Terminal 1 — Start the RAG API
 cd D:\src\enterprise-rag-pgvector-rbac
 python -m uvicorn app.main:app --port 8000
-
 # Terminal 2 — Run and auto-score the golden set
 cd D:\src\quality-gate\golden-set
 python run_golden_set.py
