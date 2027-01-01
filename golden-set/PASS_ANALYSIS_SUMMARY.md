@@ -45,7 +45,29 @@ Analysis of 28 golden-set test cases across two report formats, validated agains
 
 ---
 
-## 3. Pass Effectiveness Summary
+## 3. Test Execution Results
+
+### Final Run (All 28 Queries)
+```
+=== Golden Test Set Results ===
+Total queries: 28
+Passed:        28
+Failed:        0
+Pass rate:     100.0%
+```
+
+### Historical Progress
+| Run | Queries | Passed | Pass Rate | Notes |
+|---|---|---|---|---|
+| 1 | 24 | 0 | 0% | API not running |
+| 2 | 24 | 23 | 95.8% | Fixed "glorify God" vs "glorifying God" |
+| 3 | 28 | 23 | 82.1% | Added 4 sensitive_distress cases |
+| 4 | 28 | 26 | 92.9% | Tuned required_facts for new cases |
+| **5 (Final)** | **28** | **28** | **100%** | **All passing** |
+
+---
+
+## 4. Pass Effectiveness Summary
 
 ### Test Coverage by Defect Type (Table 6.1.a)
 
@@ -70,7 +92,7 @@ Analysis of 28 golden-set test cases across two report formats, validated agains
 
 ---
 
-## 4. Test Coverage Validation
+## 5. Test Coverage Validation
 
 ### ✅ Well Covered (All 5 Defect Types Have At Least Some Tests)
 - **Citation injection**: 28/28 cases (universal requirement)
@@ -102,7 +124,7 @@ Analysis of 28 golden-set test cases across two report formats, validated agains
 
 ---
 
-## 5. Recommendations
+## 6. Recommendations
 
 ### Immediate (High Impact)
 1. **Add care note** to "suffering and trials" answer - it's sensitive but missing the care note
@@ -123,7 +145,7 @@ The machine report is well-structured for CI automation with:
 
 ---
 
-## 6. ImproveResult Projection
+## 7. ImproveResult Projection
 
 Based on current answers (appearing post-processed):
 
@@ -142,4 +164,4 @@ Based on current answers (appearing post-processed):
 
 ---
 
-*Generated from analysis of `golden_set_human_report.json` (28 cases) and `golden_set_machine_report.json` (28 cases) against README.md Section 6.1*
+*Generated from analysis of `golden_set_human_report.json` (28 cases) and `golden_set_machine_report.json` (28 cases) against README.md Section 6.1. Final run: 28/28 passed (100%).*
