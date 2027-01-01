@@ -263,7 +263,6 @@ python run_golden_set.py
 ```
 
 #### 6.1.6 Golden Set Validation History
-
 | Run | Queries | Passed | Pass Rate | Notes |
 |---|---|---|---|---|
 | 1 | 24 | 0 | 0% | API not running |
