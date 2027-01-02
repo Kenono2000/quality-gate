@@ -91,7 +91,7 @@ actual_patch_sha256: "..."
 
 Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md).
 
-**Table 5.2 — Guardrail improvements status (Jan 1, 2027).**
+**Table 5.2 — Guardrail improvements status (Jan 1–2, 2027).**
 | Area | Module | Status / Improvement | Priority |
 |---|---|---|---|
 | **Policy-as-code integrity** | `gate/rag_policy.json`, `gate/rag_pipeline_integration.py` | **Done** — SHA-256 `policy_hash` pinned in `gate/rag_policy.json` and verified fail-closed on load via `load_policy(..., verify_hash=True)` (`tests/test_hardening_jan2027.py`). | High |
@@ -99,6 +99,8 @@ Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-
 | **Durable HITL replay resistance** | `gate/access_control.py` | Offer an optional file/Redis/DB-backed nonce-store protocol for `RolePolicy.verify_approval(..., consumed_nonces=...)` so single-use `ApprovalToken` replay protection survives multi-process restarts. | Medium |
 | **Audit-chain eviction continuity** | `gate/audit.py` | Persist `_chain_anchor_hash` across in-memory eviction and emit periodic checkpoint anchors into `export_compliance_evidence()` so `verify_chain()` stays externally verifiable alongside `log_path` JSONL rotation. | Medium |
 | **CLI policy diagnostics** | `gate/cli.py` | Add a `--verify-policy` flag (exit `2` on invalid schema/hash) to validate `.quality-gate.yaml`, `PolicyBundle`, and `rag_policy.json` in CI without running full file scans; update README package refs from `quality_gate/` where renamed (`db0eec2`). | Low |
+| **Supply-chain CVE floor bumps (`litellm`, `langchain`)** | `gate/guardrails.py` | Bump `litellm` advisory upper bound from `1.61.999` (`CVE-2026-145672`/`136535`) to `1.83.999` covering `CVE-2026-42271` (`1.74.2`–`1.83.6` MCP stdio RCE) and `CVE-2026-59822` (`<1.84.0` MCP Streamable HTTP OAuth2 bypass); add `langchain <1.3.9` for `CVE-2026-55443` filesystem-middleware path traversal. | High |
+| **Governance evidence crosswalk (`SI RMF 2.0`, `CSA`)** | `gate/audit.py` | Track the **Feb 8, 2027** NIST SI RMF 2.0 (`SP 2400-101.ipd`) comment window requirements (tools as explicit components, human-override events, dynamic re-authorization) and cross-reference CSA AGMM / Agentic AI IAM Framework in `export_compliance_evidence()` metadata. | Low |
 ## 6. Subsystems
 Quality-gate's RAG subsystems fall into two groups: **6.1 Improve Answer** (deterministic post-processing and Triad scoring applied to every live answer) and **6.2 Golden Set Test** (end-to-end regression suite, validation history, and manual quality loop).
 ### 6.1 Improve Answer
