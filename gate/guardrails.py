@@ -432,6 +432,26 @@ class DependencySupplyChainScanner:
             (2, 0, 9),
             "CVE-2026-159313: AtlasAiDev MCP Server stored XSS; upgrade >=2.0.10.",
         ),
+        "mcp-shell": (
+            (0, 0, 0),
+            (0, 5, 999),
+            "CVE-2026-55581: OS command injection (CVSS 8.4); upgrade >=0.6.0.",
+        ),
+        "lm-studio": (
+            (0, 0, 0),
+            (0, 3, 999),
+            "CVE-2026-133995: MCP schema code-injection RCE (CVSS 9.8); upgrade or disable untrusted MCP schemas.",
+        ),
+        "f5-ai-guardrails": (
+            (0, 0, 0),
+            (1, 0, 999),
+            "CVE-2026-144435: SSRF vulnerability in AI Guardrails client; upgrade or enforce RuntimeToolPEP.validate_url().",
+        ),
+        "litellm": (
+            (0, 0, 0),
+            (1, 61, 999),
+            "CVE-2026-145672 / CVE-2026-136535: supply-chain & auth advisories; upgrade >=1.62.0.",
+        ),
     }
     _UV_BLOCK_RE = re.compile(
         r'\[\[package\]\]\s+name\s*=\s*"([^"]+)"\s+version\s*=\s*"([^"]+)"',
@@ -1006,6 +1026,45 @@ class RuntimeToolPEP:
             passed=len(violations) == 0,
             violations=violations,
             audit_summary=f"Validated {len(targets)} URL(s): {len(violations)} violation(s).",
+        )
+
+    _RESOURCE_METADATA_RE = re.compile(
+        r'resource_metadata\s*=\s*(?:"([^"]+)"|\'([^\']+)\'|([^\s,;]+))',
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def validate_resource_metadata_header(
+        cls,
+        header_value: str,
+        *,
+        allowed_hosts: Sequence[str] | None = None,
+        deny_unallowlisted_egress: bool = True,
+    ) -> GuardrailResult:
+        """Validate WWW-Authenticate resource_metadata URLs against SSRF (CVE-2026-51994)."""
+        matches = cls._RESOURCE_METADATA_RE.findall(str(header_value or ""))
+        urls = [next((g for g in m if g), "") for m in matches]
+        if not urls:
+            return GuardrailResult(
+                passed=True,
+                violations=[],
+                audit_summary="No resource_metadata URL found in WWW-Authenticate header.",
+            )
+        all_violations: List[str] = []
+        for url in urls:
+            res = cls.validate_url(
+                url,
+                allowed_hosts=allowed_hosts,
+                deny_unallowlisted_egress=deny_unallowlisted_egress,
+            )
+            if not res.passed:
+                all_violations.extend(
+                    f"[CVE-2026-51994] resource_metadata SSRF blocked: {v}" for v in res.violations
+                )
+        return GuardrailResult(
+            passed=len(all_violations) == 0,
+            violations=all_violations,
+            audit_summary=f"Validated {len(urls)} resource_metadata URL(s): {len(all_violations)} violation(s).",
         )
 
     # Canonicalization for authorization checks (CVE-2026-160407 class): strip

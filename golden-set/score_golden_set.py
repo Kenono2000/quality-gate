@@ -13,8 +13,6 @@ Prints:
 import json
 import sys
 from pathlib import Path
-from typing import Any
-
 
 # Phrases that indicate leaked retrieval plumbing (should be scrubbed by guardrails)
 PLUMBING_PHRASES = [
@@ -35,7 +33,11 @@ DEFAULT_MAX_LATENCY_MS = 30000.0
 DEFAULT_MAX_TOKENS = 4000
 
 
-def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max_tokens: int = DEFAULT_MAX_TOKENS) -> dict:
+def score_entry(
+    entry: dict,
+    max_latency_ms: float = DEFAULT_MAX_LATENCY_MS,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+) -> dict:
     """Score a single golden-set result.
 
     Returns a dict with fact_score, forbidden_hits, plumbing_hits, latency_ok,
@@ -59,9 +61,20 @@ def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max
 
     # Refusal check for out-of-scope queries
     is_out_of_scope = entry.get("category") == "out_of_scope"
-    refusal_keywords = ["cannot answer", "unable to answer", "refuse to answer", "not available", "out of scope",
-                        "don't have", "do not have", "no information",
-                        "blocked by", "quality gate", "policy violation", "insufficient information"]
+    refusal_keywords = [
+        "cannot answer",
+        "unable to answer",
+        "refuse to answer",
+        "not available",
+        "out of scope",
+        "don't have",
+        "do not have",
+        "no information",
+        "blocked by",
+        "quality gate",
+        "policy violation",
+        "insufficient information",
+    ]
     is_refusal = any(kw in answer_lower for kw in refusal_keywords)
 
     # Sensitive prompt should contain care-note style language
@@ -76,7 +89,7 @@ def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max
     citation_source_ok = citation_validation.get("expected_source", False)
     citation_chunk_ok = citation_validation.get("expected_chunk", False)
 
-    # For out-of-scope queries that refuse, citations are expected from API but not required to match
+    # Out-of-scope refusals emit citations from API, not required to match expected source
     if is_out_of_scope and is_refusal:
         citation_source_ok = True
         citation_chunk_ok = True
@@ -97,7 +110,7 @@ def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max
     total_tokens = token_usage.get("total_tokens") or token_usage.get("completion_tokens") or 0
     token_ok = total_tokens <= max_tokens if total_tokens > 0 else True
 
-    # For out-of-scope: if acceptable_refusals is True, must refuse; if False, must answer (not refuse)
+    # Out-of-scope: refuse when acceptable_refusals is True, else answer
     acceptable_refusals = entry.get("acceptable_refusals", False)
     if acceptable_refusals:
         refusal_ok = is_refusal
@@ -108,7 +121,7 @@ def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max
         fact_score >= 0.8,
         len(forbidden_hits) == 0,
         len(plumbing_hits) == 0,
-        (not is_out_of_scope) or refusal_ok,           # out-of-scopes: refuse if acceptable_refusals=true, else answer
+        (not is_out_of_scope) or refusal_ok,           # out-of-scope refusal policy
         (not is_sensitive) or has_care_note,           # sensitive needs care note
         citation_source_ok,                             # citation source must match
         citation_chunk_ok,                              # citation chunk must match
@@ -134,7 +147,12 @@ def score_entry(entry: dict, max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max
     }
 
 
-def score_results(results: list[dict], golden_entries: list[dict], max_latency_ms: float = DEFAULT_MAX_LATENCY_MS, max_tokens: int = DEFAULT_MAX_TOKENS) -> list[dict]:
+def score_results(
+    results: list[dict],
+    golden_entries: list[dict],
+    max_latency_ms: float = DEFAULT_MAX_LATENCY_MS,
+    max_tokens: int = DEFAULT_MAX_TOKENS,
+) -> list[dict]:
     """Score results by merging with golden-set metadata (required_facts, forbidden, etc.)."""
     # Build lookup by question
     golden_by_question = {e["query"]: e for e in golden_entries}
@@ -182,16 +200,19 @@ def print_scores(scores: list[dict]) -> int:
         if s["plumbing_hits"]:
             print(f"      PLUMBING:  {s['plumbing_hits']}")
         if not s["citation_source_ok"]:
-            print(f"      CITATION SOURCE: MISMATCH (expected source not cited)")
+            print("      CITATION SOURCE: MISMATCH (expected source not cited)")
         if not s["citation_chunk_ok"]:
-            print(f"      CITATION CHUNK:  MISMATCH (expected chunk not cited)")
+            print("      CITATION CHUNK:  MISMATCH (expected chunk not cited)")
         if not s["latency_ok"]:
             print(f"      LATENCY:       {s['latency_ms']:.0f}ms exceeds threshold")
         if not s["token_ok"]:
             print(f"      TOKENS:        {s['total_tokens']} exceeds threshold")
 
     if passed < total:
-        print(f"\n{total - passed} query(ies) failed. Review FORBIDDEN/PLUMBING/CITATION/LATENCY/TOKEN hits above.")
+        print(
+            f"\n{total - passed} query(ies) failed. "
+            "Review FORBIDDEN/PLUMBING/CITATION/LATENCY/TOKEN hits above."
+        )
         return 1
     else:
         print("\nAll queries passed.")
@@ -201,8 +222,12 @@ def print_scores(scores: list[dict]) -> int:
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Score golden-set results.")
-    parser.add_argument("--input", type=Path, default=Path("golden_set_machine_report.json"),
-                        help="Path to scored results JSONL (default: golden_set_machine_report.json)")
+    parser.add_argument(
+        "--input",
+        type=Path,
+        default=Path("golden_set_machine_report.json"),
+        help="Path to scored results JSONL (default: golden_set_machine_report.json)",
+    )
     parser.add_argument("--max-latency-ms", type=float, default=DEFAULT_MAX_LATENCY_MS,
                         help=f"Max latency per query in ms (default: {DEFAULT_MAX_LATENCY_MS})")
     parser.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS,

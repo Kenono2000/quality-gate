@@ -1,4 +1,5 @@
 {
+  "policy_hash": "15e8e3faf2365eb54baa38224058ec3a16ac16431eeafe5cec0206fa81fe9cee",
   "version": "1.0",
   "description": "RAG Pipeline Guardrail Policy - derived from golden-set forbidden terms",
   "forbidden_terms": [
@@ -88,9 +89,9 @@
   ],
   "grounding_gate": {
     "strict_mode": true,
-    "pass_threshold": 0.70,
+    "pass_threshold": 0.7,
     "warning_threshold": 0.45,
-    "shield_threshold": 0.30,
-    "min_context_similarity": 0.30
+    "shield_threshold": 0.3,
+    "min_context_similarity": 0.3
   }
 }

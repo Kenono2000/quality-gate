@@ -7,7 +7,7 @@ import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -273,7 +273,7 @@ def rag_answer(
     citation_chunk_ok = False
 
     if entry.expected_source:
-        # Check if any citation matches expected_source (by document_id, source_id, filename, or doc_id)
+        # Check if any citation matches expected_source (document_id, source_id, filename, doc_id)
         citation_source_ok = any(
             c.get("document_id") == entry.expected_source
             or c.get("source_id") == entry.expected_source
@@ -517,7 +517,12 @@ def main(argv: list[str] | None = None) -> int:
     # Run scorer automatically
     try:
         from score_golden_set import print_scores, score_results
-        scores = score_results(results, raw_entries, max_latency_ms=args.max_latency_ms, max_tokens=args.max_tokens)
+        scores = score_results(
+            results,
+            raw_entries,
+            max_latency_ms=args.max_latency_ms,
+            max_tokens=args.max_tokens,
+        )
         score_exit = print_scores(scores)
         if score_exit != 0:
             logger.warning("Golden-set scoring found failures")

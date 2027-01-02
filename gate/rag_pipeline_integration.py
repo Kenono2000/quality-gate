@@ -40,6 +40,7 @@ Usage in your FastAPI/Flask app:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -47,13 +48,30 @@ from pathlib import Path
 from typing import List
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Policy Loading
+# Policy Loading & Integrity Verification
 # ──────────────────────────────────────────────────────────────────────────────
 
-def load_policy(policy_path: str | Path) -> dict:
-    """Load RAG guardrail policy from JSON file."""
+
+def compute_policy_hash(policy: dict) -> str:
+    """Compute canonical SHA-256 hex digest of a policy dict excluding ``policy_hash``."""
+    payload = {k: v for k, v in policy.items() if k != "policy_hash"}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def load_policy(policy_path: str | Path, *, verify_hash: bool = True) -> dict:
+    """Load RAG guardrail policy from JSON file and fail closed on hash mismatch."""
     with Path(policy_path).open("r", encoding="utf-8") as f:
-        return json.load(f)
+        policy = json.load(f)
+    if verify_hash and "policy_hash" in policy:
+        expected = str(policy["policy_hash"]).strip().lower()
+        actual = compute_policy_hash(policy)
+        if not expected or actual != expected:
+            raise ValueError(
+                f"RAG policy integrity check failed for {policy_path}: "
+                f"expected sha256={expected or '<empty>'}, got sha256={actual}"
+            )
+    return policy
 
 
 # ──────────────────────────────────────────────────────────────────────────────

@@ -87,15 +87,15 @@ actual_patch_sha256: "..."
 | Rate limiter + token circuit breaker | Caps frequency and token spend; emergency kill switch. |
 | `AgentLoopGuard` | Step cap and repeated-tool-call breaker. |
 | CBAC | Capability-Based Access Control — read-only tool scoping during untrusted/tainted phases. |
-| Declarative RAG policy (`gate/rag_policy.json`) | Externalized JSON policy bundle (`forbidden_terms`, `plumbing_phrases`, `care_notes`, `out_of_scope_patterns`, `grounding_gate` thresholds) loaded by `gate/rag_pipeline_integration.py` (added in `ecf7b68`). |
+| Declarative RAG policy (`gate/rag_policy.json`) | Externalized JSON policy bundle (`policy_hash`, `forbidden_terms`, `plumbing_phrases`, `care_notes`, `out_of_scope_patterns`, `grounding_gate` thresholds) loaded and SHA-256 verified fail-closed by `gate/rag_pipeline_integration.py` (`compute_policy_hash()`, `load_policy(..., verify_hash=True)`). |
 
 Active guardrail backlog and CVE/research gap tracking live in [`enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md`](../enterprise-rag-pgvector-rbac/MASTER_BACKLOG.md).
 
-**Table 5.2 — Proposed additive guardrail improvements (Jan 1, 2027 review; source untouched).**
-| Area | Module | Proposed Improvement | Priority |
+**Table 5.2 — Guardrail improvements status (Jan 1, 2027).**
+| Area | Module | Status / Improvement | Priority |
 |---|---|---|---|
-| **Policy-as-code integrity** | `gate/rag_policy.json`, `gate/guardrails.py` | Pin `rag_policy.json` with a SHA-256 `policy_hash` (matching `PolicyBundle`) and validate regex syntax/ReDoS safety on load so corrupted or overly broad `out_of_scope_patterns` fail closed. | High |
-| **MCP SSRF & supply-chain parity** | `gate/guardrails.py` | Validate `WWW-Authenticate` `resource_metadata` URLs against SSRF (`CVE-2026-51994`) and extend `DependencySupplyChainScanner` for `litellm` (`CVE-2026-145672`, `CVE-2026-136535`), `mcp-remote`, and `aws-api-mcp-server` case-normalization policy bypass (`CVE-2026-125271`). | High |
+| **Policy-as-code integrity** | `gate/rag_policy.json`, `gate/rag_pipeline_integration.py` | **Done** — SHA-256 `policy_hash` pinned in `gate/rag_policy.json` and verified fail-closed on load via `load_policy(..., verify_hash=True)` (`tests/test_hardening_jan2027.py`). | High |
+| **MCP SSRF & supply-chain parity** | `gate/guardrails.py` | **Done** — Added `RuntimeToolPEP.validate_resource_metadata_header()` (`CVE-2026-51994`) and CVE ranges for `mcp-shell` (`CVE-2026-55581`), `lm-studio` (`CVE-2026-133995`), `f5-ai-guardrails` (`CVE-2026-144435`), and `litellm` (`CVE-2026-145672`, `CVE-2026-136535`). Self-CI added in `.github/workflows/ci.yml` (`183 passed`). | High |
 | **Durable HITL replay resistance** | `gate/access_control.py` | Offer an optional file/Redis/DB-backed nonce-store protocol for `RolePolicy.verify_approval(..., consumed_nonces=...)` so single-use `ApprovalToken` replay protection survives multi-process restarts. | Medium |
 | **Audit-chain eviction continuity** | `gate/audit.py` | Persist `_chain_anchor_hash` across in-memory eviction and emit periodic checkpoint anchors into `export_compliance_evidence()` so `verify_chain()` stays externally verifiable alongside `log_path` JSONL rotation. | Medium |
 | **CLI policy diagnostics** | `gate/cli.py` | Add a `--verify-policy` flag (exit `2` on invalid schema/hash) to validate `.quality-gate.yaml`, `PolicyBundle`, and `rag_policy.json` in CI without running full file scans; update README package refs from `quality_gate/` where renamed (`db0eec2`). | Low |

@@ -30,3 +30,7 @@ select = ["E", "W", "F", "I", "B", "S"]
 
 [tool.setuptools.packages.find]
 include = ["gate*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--color=no --basetemp=.pytest_tmp"
