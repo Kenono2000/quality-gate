@@ -208,6 +208,15 @@ class StaticPolicyScanner:
                 audit_summary="AST parse failed.",
             )
 
+        # Fast path: files with neither 'import' nor '(' cannot contain Import,
+        # ImportFrom, or Call nodes; skip the expensive ast.walk() traversal.
+        if "import" not in source and "(" not in source:
+            return GuardrailResult(
+                passed=len(violations) == 0,
+                violations=violations,
+                audit_summary=f"Scanned {filename}: {len(violations)} violation(s).",
+            )
+
         # Single AST traversal: collect import aliases/violations and buffer Call nodes.
         aliases: Dict[str, str] = {}
         calls: List[ast.Call] = []

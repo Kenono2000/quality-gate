@@ -55,7 +55,7 @@ quality-gate --maturity .                                        # score repo ac
 | Multi-language static analysis | Python AST + Ruff (`E,W,F,I,B,S`); JS/TS `eval()` and unseparated `path.startsWith` (`JS-001`/`JS-002`); Dart `dart analyze`; universal secret/conflict/scope checks on any text file (including C#/.NET and Go), plus SQL and Compose safety on matching files. |
 | Standards & skill scanners (`gate/`) | `gate/standards_validator.py` (SQL idempotency/security, Compose, Markdown hygiene) and `gate/skill_scanner.py` (`SKILL.md` auto-exec, registry, EtherHiding checks). Package renamed `quality_gate/` → `gate/` in `db0eec2`. |
 
-**Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, and runs checks in parallel. Whole-file mode is still available.
+**Why it's fast at commit time:** **diff-hunk scoping** (`git diff -U0`) scans only changed lines, skips large/minified/vendored files, short-circuits `scan_python()` `ast.walk()` when neither `import` nor `(` appears (after `ast.parse()` syntax and secret checks), and runs checks in parallel. Whole-file mode is still available.
 ## 4. How Standards Are Validated From Changed Code
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
